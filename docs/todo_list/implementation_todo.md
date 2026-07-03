@@ -12,11 +12,11 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M0` 거버넌스 `DONE` + G4 리서치 `DONE` (다음 구현: `M1`) |
-| Active plan | `docs/plans/plan_M1_20260630_1748.md` (G4는 M-Import 계획서 예정) |
-| Next task | `M1-001` — keyword-vault 본체를 루트로 승격 |
-| Current status | `DONE` (M0, G4 리서치) / `TODO` (M1~, M-Import~) |
-| Last updated | 2026-07-01 10:46 |
+| Active phase | `M1` 완료 (다음: `M-Import` G4 임포터 코어) |
+| Active plan | `docs/plans/plan_M1_20260630_1748.md` → 다음 `plan_M-Import` 예정 |
+| Next task | `IMP-001` — DeonLv HTML 파서(추출 코어) |
+| Current status | `DONE` (M1, 7 tests pass) |
+| Last updated | 2026-07-03 16:44 |
 
 ---
 
@@ -43,7 +43,7 @@ Update rules:
 | Phase | Scope | Primary Source | Status | Progress |
 |---|---|---|---|---|
 | `M0` | 거버넌스 + 통합 설계 | `integration_overview.md` | `DONE` | 4/4 |
-| `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `TODO` | 0/7 |
+| `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `DONE` | 7/7 |
 | `M2` | G2 주간 롤업(`_index.md`) | (plan_M2 예정) | `TODO` | 0/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | (plan_M-Import 예정) | `TODO` | 0/5 |
@@ -86,13 +86,13 @@ Hard fences:
 
 | ID | Status | Task | Source | Depends On | Done Criteria | Notes |
 |---|---|---|---|---|---|---|
-| `M1-001` | `TODO` | keyword-vault 본체를 루트로 복사 승격 | `plan_M1 §2`, D-1 | M0 | notes/scripts/templates/vendor/Makefile/requirements/.gitignore 루트 존재 | dist/는 build로 재생성 |
-| `M1-002` | `TODO` | `scripts/commit.py` 신규 (is_git_repo/commit) | `plan_M1 §3` | M1-001 | git 없을 때 경고+건너뜀, 명시 경로만 add | 예외 삼키지 않음(A-5) |
-| `M1-003` | `TODO` | `new.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 노트 생성은 git 무관 성공, 커밋은 부수효과 | 메시지 `add(Wnn):` |
-| `M1-004` | `TODO` | `review.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 복습은 git 무관 성공 | 메시지 `review: n cards` |
-| `M1-005` | `TODO` | Makefile·README 갱신(G1 사용법) | `plan_M1 §2` | M1-003, M1-004 | make new/review 흐름 반영, README 통합본 | |
-| `M1-006` | `TODO` | `tests/test_commit.py` + 실데이터 검증 | `plan_M1 §5` | M1-002 | 4 케이스 통과, build 회귀 OK | H-1 |
-| `M1-007` | `TODO` | H-3 자체 검토 + 보고서 2종 + 트래커/HISTORY 갱신 | `plan_M1 §5-6` | M1-001..006 | 엣지 케이스 실행, report_*(+easy), todo+HISTORY 세트 | R0-2/R0-3 |
+| `M1-001` | `DONE` | keyword-vault 본체를 루트로 복사 승격 | `plan_M1 §2`, D-1 | M0 | notes/scripts/templates/vendor/Makefile/requirements/.gitignore 루트 존재 | 2026-07-03 완료. 8노트 복사. 스모크: build.py 정상(노드8/엣지10, graph.html 293KB D3인라인). git init+초기커밋(c164bac), prototype/ gitignore |
+| `M1-002` | `DONE` | `scripts/commit.py` 신규 (is_git_repo/commit) | `plan_M1 §3` | M1-001 | git 없을 때 경고+건너뜀, 명시 경로만 add | 예외 삼키지 않음(A-5). `git commit -- <paths>` 격리 |
+| `M1-003` | `DONE` | `new.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 노트 생성은 git 무관 성공, 커밋은 부수효과 | 메시지 `add(Wnn): <term>`. H-3 확인 |
+| `M1-004` | `DONE` | `review.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 복습은 git 무관 성공 | 메시지 `review: N cards`, 조기 q 종료 처리 |
+| `M1-005` | `DONE` | Makefile·README 갱신(G1 사용법) | `plan_M1 §2` | M1-003, M1-004 | make new/review 흐름 반영, README 통합본 | test 타깃·NOCOMMIT 추가. make 미설치→python 폴백 명시 |
+| `M1-006` | `DONE` | `tests/test_commit.py` + 실데이터 검증 | `plan_M1 §5` | M1-002 | 4 케이스 통과, build 회귀 OK | **7 passed**, build 회귀 OK. pytest 7.4.4 |
+| `M1-007` | `DONE` | H-3 자체 검토 + 보고서 2종 + 트래커/HISTORY 갱신 | `plan_M1 §5-6` | M1-001..006 | 엣지 케이스 실행, report_*(+easy), todo+HISTORY 세트 | H-3 5케이스 실행. report_20260703_1644(+easy) |
 
 ### M2 — Weekly Rollup (G2)  *(상세는 plan_M2에서 확정)*
 
@@ -155,7 +155,7 @@ Hard fences:
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `M4-001` | `TODO` | 루트 `git init` + 초기 커밋 컨벤션 정립 | vendor 커밋, dist gitignore |
+| `M4-001` | `DONE` | 루트 `git init` + 초기 커밋 컨벤션 정립 | 2026-07-03 완료(M1로 당겨옴). main 브랜치, 초기커밋 c164bac, vendor 커밋·dist/prototype gitignore |
 | `M4-002` | `TODO` | 오프라인 영속성 검증(graph.html 단독 열기) | 인터넷 차단 후 열림 확인 |
 | `M4-003` | `TODO` | README 최종화 + 사용 시나리오 문서 | new→build→review→rollup 전체 흐름 |
 | `M4-004` | `TODO` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 프로젝트 슬라이스 완료 표기 |
@@ -181,3 +181,5 @@ Hard fences:
 | 2026-06-30 17:48 | Claude | M0 완료: 현황 분석, 베이스=keyword-vault 선정, manus G1~G3 이식 설계. RULE/HISTORY/docs 4-folder 생성, integration_overview·plan_M1·본 트래커 작성. focus를 `M1-001`로 설정. 코드 변경 없음. |
 | 2026-07-01 10:46 | Claude | G4 추가: DeonLv(학습 블로그 56글) 임포터 + 로컬 모델 보강 설계. 웹 리서치로 모델 선정(임베딩 KURE-v1/EmbeddingGemma-300M, 생성 Qwen3 4B) → `report_20260701_1046.md`(+easy). 마일스톤 `M-Import`·`M-Import-AI`(총 9 task) 추가. overview §3.2 G4·§5 I-6·§6 갱신. 루트 `TODO.md` 신설(사용자 지시). 코드 변경 없음. |
 | 2026-07-01 14:49 | Claude | G5 추가(사용자 제안): 워크스페이스 하베스터 — 상위 작업폴더 변경사항→키워드→별도 볼트 레포 지속 업데이트. G4를 임포터 프레임워크로 승격, 추출 코어 재사용. 사용자 결정: 하이브리드+인박스 리뷰(중복병합·신뢰도 자동승격 추가 제안). 마일스톤 `M-Harvest`(6 task) 추가, overview §3.2 G5·§5 I-7/I-8·§6, 불변식 갱신. 코드 변경 없음. |
+| 2026-07-03 16:25 | Claude | **첫 코드 작업**: M1 착수. M1-001 `DONE`(keyword-vault 루트 승격, 8노트). 스모크 테스트 통과(Python 3.12.7·pyyaml 6.0.1, build.py→노드8/엣지10, graph.html 293KB D3인라인 오프라인). M4-001 당겨옴 `DONE`(git init·초기커밋 c164bac, prototype/ gitignore). 다음 `M1-002` commit.py. |
+| 2026-07-03 16:44 | Claude | **M1 완료**(7/7). commit.py(G1 헬퍼: git없음 경고+건너뜀·명시경로 격리) + new.py/review.py `--commit/--no-commit`(기본 ON, 커밋은 부수효과 D-2) + Makefile(test·NOCOMMIT)/README. 검증: pytest **7 passed**, build 회귀 OK, H-3 5케이스(한글term·비저장소·no-commit·중복·review조기종료). 보고서 [report_20260703_1644.md](../reports/report_20260703_1644.md)(+easy). 알려진 이슈: 콘솔 cp949 mojibake·make 미설치(python 폴백). 폴백/하드코딩 없음. 다음 `M-Import`. |

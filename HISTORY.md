@@ -5,6 +5,37 @@
 
 ---
 
+## 2026-07-03
+
+### 16:44 — M1 완료: G1 자동 커밋 (commit.py + new/review 통합)
+- 계획서 [plan_M1](docs/plans/plan_M1_20260630_1748.md) 기준 M1-002~007 완료. M1 전체 `DONE`(7/7).
+- 구현:
+  - `scripts/commit.py` 신규 — `is_git_repo()`/`commit(paths, msg, enabled)`. **git 없으면 stderr 경고 1줄 + False**
+    (예외 안 삼킴, A-5), **`git add -- <명시경로>` + `git commit -- <paths>`** 로 무관 파일 혼입 방지(H-6).
+  - `new.py`: 생성 후 `add(Wnn): <term>` 자동 커밋(기본 ON, `--no-commit`). 생성은 git 무관 성공(D-2).
+  - `review.py`: 세션 종료 시 갱신 노트만 `review: N cards` 일괄 커밋. **조기 `q` 종료 처리**(검토한 만큼만).
+  - `Makefile`(test 타깃·NOCOMMIT 패스스루)·`README.md`(자동 커밋 절 추가).
+- **검증(A-1 실제 실행)**: `pytest` **7 passed**(is_git_repo·비저장소·enabled=False·성공·무변경·명시경로격리·빈경로),
+  build 회귀 OK(graph.html 재생성). **H-3 5케이스**(격리 임시 레포): 한글 term `어텐션`·git아닌폴더(안죽음)·
+  `--no-commit`·중복거부·`review --all` 조기종료 커밋 — 전부 예상대로. 미추적 노트 안 건드림 재확인.
+- 알려진 이슈(A-5): 콘솔 cp949 한글 mojibake(파일·로직은 정상, 표시만), `make` 미설치(python 직접 실행 폴백). 둘 다 후속.
+- 보고서 2종: [report_20260703_1644.md](docs/reports/report_20260703_1644.md)(+_easy). 폴백/하드코딩: **없음**.
+- 다음: **M-Import**(G4 DeonLv 임포터, 규칙 기반 추출 코어).
+
+### 16:25 — M1 착수: 베이스 승격 + 토대 검증 + git init (첫 코드 작업)
+- 사용자 승인("해봐")으로 1단계 시작. keyword-vault(claude 프로토타입)를 루트로 **승격**(복사):
+  `notes/`(8노트)·`scripts/`·`templates/`·`vendor/`·`Makefile`·`requirements.txt`·`README.md`·`.gitignore`.
+  `dist/`는 빌드 산출물이라 제외(build로 재생성), `prototype/`는 참조용으로 gitignore.
+- **스모크 테스트(A-1, 실제 실행)**: Python 3.12.7 + pyyaml 6.0.1 확인. `python scripts/build.py` 정상 →
+  **노드 8 / 엣지 10**, `dist/graph.html` 293KB(**D3 인라인 확인 → 오프라인 동작**) + graph-3d.html 생성.
+  노드: Attention·Embedding·LSTM·Query-Key-Value·RFM·SHAP·Softmax·Transformer.
+  (콘솔 print가 cp949로 mojibake 표시되나 생성 파일은 정상 — A-5. 향후 인코딩 폴리싱 여지.)
+- **git init**(M4-001 당겨옴): main 브랜치, 초기 커밋 `c164bac`(30파일, vendor 포함·dist/prototype 제외). 트리 clean.
+- 트래커: M1 `DOING`(1/7), M1-001·M4-001 `DONE`, 다음 `M1-002`(commit.py). 폴백/하드코딩: 없음.
+- *보고서 2종은 M1 전체(commit.py·--commit 통합) 완료 시점에 작성 예정(R0-3).*
+
+---
+
 ## 2026-07-01
 
 ### 14:49 — G5 추가: 워크스페이스 하베스터 (변경사항 → 키워드 → 별도 볼트 레포)

@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-07-01 14:49
+> Last updated: 2026-07-03 16:44
 
 ---
 
@@ -20,20 +20,23 @@
 - [x] G5(워크스페이스 하베스터) 설계 채택: 하이브리드+인박스 리뷰 → overview G5·M-Harvest 마일스톤 추가
 - [x] G4 + 마일스톤 M-Import / M-Import-AI 설계 반영 (overview·트래커·HISTORY)
 - [x] 루트 TODO.md 신설
+- [x] **[코드]** M1-001: keyword-vault 루트 승격(8노트) + 스모크 테스트(build.py 정상, graph.html 오프라인) ✅
+- [x] **[코드]** 루트 git init + 초기 커밋(c164bac), prototype/ gitignore (M4-001 당겨옴)
+- [x] **[코드] M1 완료**: commit.py + new/review 자동커밋 + Makefile/README. pytest 7 passed, H-3 5케이스, 보고서 2종 ✅
 
 ## 지금 할 일 (Now)
 
-- [ ] **다음 결정**: M1(베이스 승격+자동커밋) 먼저 vs M-Import(DeonLv 임포터) 먼저 — 사용자 선택 대기
+- [ ] **M-Import 착수**: DeonLv HTML 파서(IMP-001) — 계획서 `plan_M-Import` 먼저 작성 후 진행
 
 ## 예정 (Backlog)
 
-### M1 — 베이스 승격 + G1 자동 커밋
-- [ ] keyword-vault 본체를 루트로 복사 승격
-- [ ] `scripts/commit.py` (git 없으면 경고+건너뜀)
-- [ ] `new.py`/`review.py`에 `--commit/--no-commit`
-- [ ] Makefile·README 갱신
-- [ ] `tests/test_commit.py` + build 회귀
-- [ ] 자체검토 + 보고서 2종 + 트래커/HISTORY
+### M1 — 베이스 승격 + G1 자동 커밋 ✅ 완료
+- [x] keyword-vault 본체를 루트로 복사 승격 ✅ (+ git init, 스모크 테스트)
+- [x] `scripts/commit.py` (git 없으면 경고+건너뜀)
+- [x] `new.py`/`review.py`에 `--commit/--no-commit`
+- [x] Makefile·README 갱신
+- [x] `tests/test_commit.py` + build 회귀 (7 passed)
+- [x] 자체검토(H-3 5케이스) + 보고서 2종 + 트래커/HISTORY
 
 ### M-Import — DeonLv 임포터 (규칙 기반, 의존성 0)
 - [ ] HTML 파서 (og:title/h1→term, description→정의, CH 헤딩→핵심)

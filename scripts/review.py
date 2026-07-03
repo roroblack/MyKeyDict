@@ -9,6 +9,9 @@ SM-2 로 다음 복습일을 계산해 노트 frontmatter 에 다시 기록한�
     python scripts/review.py            # 오늘 마감 키워드 복습 세션
     python scripts/review.py --list     # 마감 목록만 출력 (기록 안 함)
     python scripts/review.py --all      # 마감 무시하고 전체 복습
+    python scripts/review.py --no-commit  # 기록은 하되 자동 커밋 안 함
+
+기본은 복습 기록 후 갱신된 노트를 한 번에 자동 커밋(G1, `review: N cards`).
 """
 import re
 import sys
@@ -119,22 +122,38 @@ def main():
 
     print("\n회상 품질 0-5 입력 (q=종료)")
     print("  0 모름  3 어렵게 기억  4 기억  5 즉시\n" + "─" * 40)
+    updated = []  # 실제로 기록한 노트(root 기준 상대경로) — 세션 끝에 한 번에 커밋
     for n in queue:
         term = n["meta"]["term"]
+        quit_early = False
         while True:
             ans = input(f"  {term} → ").strip().lower()
             if ans in ("q", "quit"):
                 print("세션 종료.")
-                return
+                quit_early = True
+                break
             if ans in list("012345"):
                 break
             print("    0-5 또는 q")
+        if quit_early:
+            break
         new = sm2(n["meta"].get("review") or {}, int(ans))
         write_review(n, new)
+        updated.append(n["path"].relative_to(ROOT))
         print(f"    다음 복습: {new['interval']}일 후 "
               f"({datetime.date.fromisoformat(new['last']) + datetime.timedelta(days=new['interval'])})  "
               f"ease {new['ease']}")
-    print("─" * 40 + "\n완료. build.py 재실행 권장.")
+
+    print("─" * 40)
+    if not updated:
+        print("기록된 복습 없음.")
+        return
+    print(f"{len(updated)}개 복습 기록. build.py 재실행 권장.")
+    # G1: 기록은 이미 끝났다. 커밋은 부수효과 — 실패해도 기록은 남는다(D-2).
+    do_commit = "--no-commit" not in args
+    from commit import commit
+    if commit(updated, f"review: {len(updated)} cards", enabled=do_commit):
+        print("  커밋됨.")
 
 
 if __name__ == "__main__":

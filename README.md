@@ -70,15 +70,25 @@ review: {last: 2026-06-30, interval: 1, ease: 2.5, reps: 0}
 ## 명령
 
 ```bash
-make new T="Gradient Descent" TAGS=optimization LINKS=Backprop  # 이번 주 폴더에 생성
+make new T="Gradient Descent" TAGS=optimization LINKS=Backprop  # 이번 주 폴더에 생성 + 자동 커밋
 make build      # dist/graph.html 갱신 (브라우저로 열기)
-make review     # 오늘 마감 키워드 복습 (0-5 평가 → 다음 복습일 자동 기록)
+make review     # 오늘 마감 키워드 복습 (0-5 평가 → 다음 복습일 자동 기록) + 자동 커밋
 make list       # 복습 마감 목록만
 make stats      # 주/월/연 추가량 + 복습 상태
-make save M="add(W26): ..."   # build + git commit
+make test       # 단위 테스트 (commit.py 등)
+make save M="add(W26): ..."   # build + git commit (일괄 저장)
 ```
 
 (make 없이) `python scripts/build.py` 처럼 직접 실행해도 된다.
+
+## 자동 커밋 (G1)
+
+`new` 와 `review` 는 **기본으로 결과를 자동 git 커밋**한다(manus 프로토타입의 편의성을 이식).
+
+- `new` → `add(Wnn): <term>`,  `review` → `review: N cards` 메시지로 커밋.
+- **명시한 노트 경로만** 커밋한다(무관 파일 안 건드림).
+- **git 저장소가 아니거나 git 이 없어도** 노트 생성·복습은 정상 동작하고, 커밋만 건너뛰며 경고를 남긴다.
+- 자동 커밋을 끄려면: `make new T="..." NOCOMMIT=1` 또는 `python scripts/new.py "..." --no-commit`.
 
 ## 복습 (SM-2)
 

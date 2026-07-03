@@ -6,11 +6,16 @@
 사용법:
     python scripts/new.py "Gradient Descent"
     python scripts/new.py "Gradient Descent" --tags optimization,math --links Backprop,Loss
+    python scripts/new.py "Gradient Descent" --no-commit   # 노트만 만들고 자동 커밋 안 함
+
+기본은 생성 후 자동 git 커밋(G1). git 저장소가 아니면 노트는 그대로 만들고 커밋만 건너뛴다.
 """
 import re
 import sys
 import datetime
 from pathlib import Path
+
+from commit import commit  # scripts/ 가 sys.path[0] 이라 동일 폴더 commit.py 를 import
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
@@ -72,6 +77,12 @@ review:
     path.write_text(content, encoding="utf-8")
     print(f"생성: {path.relative_to(ROOT)}")
     print(f"  주차 {iso[0]}-W{iso[1]:02d}  태그 {tags or '-'}  링크 {links or '-'}")
+
+    # G1: 생성은 이미 끝났다(위). 커밋은 부수효과 — 실패해도 노트는 남는다(D-2).
+    do_commit = "--no-commit" not in sys.argv
+    rel = path.relative_to(ROOT)
+    if commit([rel], f"add(W{iso[1]:02d}): {term}", enabled=do_commit):
+        print("  커밋됨.")
 
 
 if __name__ == "__main__":
