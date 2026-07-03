@@ -1,0 +1,1 @@
+# 작업 완료 시 report_<날짜시간>.md + report_<날짜시간>_easy.md (+ 필요시 fallback_<날짜시간>.md)가 여기 쌓인다. (RULE.md §3, §5)

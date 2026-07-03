@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""
+keyword-vault 빌더 (Obsidian 스타일)
+
+notes/ 의 키워드 마크다운을 파싱해 단일 self-contained HTML(dist/graph.html)을 만든다.
+- D3.js 를 인라인 임베드 → CDN/인터넷 불필요. 파일 하나만 있으면 영원히 열림.
+- 본문 [[위키링크]] 자동 파싱 → 엣지 생성
+- 자동 백링크(이 키워드를 참조하는 노트) 패널
+
+사용법:
+    python scripts/build.py
+"""
+import re
+import sys
+import json
+import datetime
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:
+    sys.exit("PyYAML 필요: pip install pyyaml")
+
+ROOT = Path(__file__).resolve().parent.parent
+NOTES = ROOT / "notes"
+DIST = ROOT / "dist"
+VENDOR = ROOT / "vendor" / "d3.min.js"
+TODAY = datetime.date.today()
+
+FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
+WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
+
+
+def parse_note(path: Path):
+    raw = path.read_text(encoding="utf-8")
+    m = FM_RE.match(raw)
+    if not m:
+        print(f"  [skip] frontmatter 없음: {path.relative_to(ROOT)}")
+        return None
+    meta = yaml.safe_load(m.group(1)) or {}
+    body = m.group(2).strip()
+    if "term" not in meta:
+        print(f"  [skip] term 없음: {path.relative_to(ROOT)}")
+        return None
+    parts = path.relative_to(NOTES).parts
+    fm_links = [str(x) for x in (meta.get("links") or [])]
+    wiki_links = WIKILINK_RE.findall(body)
+    return {
+        "term": str(meta["term"]),
+        "aliases": [str(a) for a in (meta.get("aliases") or [])],
+        "tags": meta.get("tags") or [],
+        "links": fm_links + wiki_links,
+        "created": str(meta.get("created", "")),
+        "review": meta.get("review") or {},
+        "year": parts[0] if parts else "?",
+        "week": parts[1] if len(parts) > 1 else "?",
+        "body": body,
+        "path": str(path.relative_to(ROOT)),
+    }
+
+
+def days_until_review(review):
+    last = review.get("last")
+    if not last:
+        return None
+    try:
+        last_d = datetime.date.fromisoformat(str(last))
+    except ValueError:
+        return None
+    return (last_d + datetime.timedelta(days=int(review.get("interval", 0))) - TODAY).days
+
+
+def collect():
+    out = []
+    for p in sorted(NOTES.rglob("*.md")):
+        if p.name.startswith("_"):
+            continue
+        n = parse_note(p)
+        if n:
+            out.append(n)
+    return out
+
+
+def build_graph(notes):
+    key = {}
+    for n in notes:
+        key[n["term"].lower()] = n["term"]
+        for a in n["aliases"]:
+            key[a.lower()] = n["term"]
+
+    nodes, edges, broken = [], [], []
+    seen_edge = set()
+    backlinks = {n["term"]: [] for n in notes}  # 방향성: 나를 가리키는 노트
+
+    for n in notes:
+        for lk in n["links"]:
+            target = key.get(lk.lower())
+            if target is None:
+                broken.append((n["term"], lk))
+                continue
+            if target == n["term"]:
+                continue
+            if target not in [b for b in backlinks[target]]:
+                if n["term"] not in backlinks[target]:
+                    backlinks[target].append(n["term"])
+            a, b = sorted([n["term"], target])
+            if (a, b) not in seen_edge:
+                seen_edge.add((a, b))
+                edges.append({"source": a, "target": b})
+
+    for n in notes:
+        due = days_until_review(n["review"])
+        nodes.append({
+            "id": n["term"],
+            "tags": n["tags"],
+            "tag": n["tags"][0] if n["tags"] else "untagged",
+            "week": n["week"], "year": n["year"], "created": n["created"],
+            "reps": n["review"].get("reps", 0),
+            "due": due, "degree": 0,
+            "backlinks": backlinks[n["term"]],
+            "body": n["body"], "path": n["path"],
+        })
+
+    deg = {}
+    for e in edges:
+        deg[e["source"]] = deg.get(e["source"], 0) + 1
+        deg[e["target"]] = deg.get(e["target"], 0) + 1
+    for nd in nodes:
+        nd["degree"] = deg.get(nd["id"], 0)
+
+    isolated = [nd["id"] for nd in nodes if nd["degree"] == 0]
+    return nodes, edges, broken, isolated
+
+
+def render(nodes, edges):
+    DIST.mkdir(exist_ok=True)
+    if not VENDOR.exists():
+        sys.exit(f"D3 번들 없음: {VENDOR}\n  vendor/d3.min.js 를 먼저 받아라.")
+    d3src = VENDOR.read_text(encoding="utf-8")
+    data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
+    html = (HTML_TEMPLATE
+            .replace("/*__D3__*/", d3src)
+            .replace("__DATA__", data)
+            .replace("__GEN__", TODAY.isoformat()))
+    out = DIST / "graph.html"
+    out.write_text(html, encoding="utf-8")
+    return out
+
+
+def render_3d(nodes, edges):
+    DIST.mkdir(exist_ok=True)
+    vd = ROOT / "vendor"
+    parts = []
+    for fn in ("three.min.js", "three-spritetext.min.js", "3d-force-graph.min.js"):
+        src = (vd / fn).read_text(encoding="utf-8")
+        parts.append("<script>" + src + "</script>")
+    bundle = "\n".join(parts)
+    data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
+    html = (HTML_3D
+            .replace("__FG3D_SCRIPT__", bundle)
+            .replace("__DATA__", data)
+            .replace("__GEN__", TODAY.isoformat()))
+    out = DIST / "graph-3d.html"
+    out.write_text(html, encoding="utf-8")
+    return out
+
+
+def main():
+    if not NOTES.exists():
+        sys.exit(f"notes/ 없음: {NOTES}")
+    notes = collect()
+    if not notes:
+        sys.exit("파싱된 노트 없음.")
+    nodes, edges, broken, isolated = build_graph(notes)
+    out = render(nodes, edges)
+    out3d = render_3d(nodes, edges)
+    print(f"\n빌드 완료 (단일 파일, 인터넷 불필요)")
+    print(f"  2D → {out.relative_to(ROOT)}  ({out.stat().st_size//1024}KB)")
+    print(f"  3D → {out3d.relative_to(ROOT)}  ({out3d.stat().st_size//1024}KB)")
+    print(f"  노드 {len(nodes)} / 엣지 {len(edges)}")
+    overdue = [n['id'] for n in nodes if n['due'] is not None and n['due'] < 0]
+    if overdue:
+        print(f"  복습 연체 {len(overdue)}: {', '.join(overdue)}")
+    if isolated:
+        print(f"  [경고] 고립 노드 {len(isolated)}: {', '.join(isolated)}")
+    if broken:
+        print(f"  [경고] 깨진 링크 {len(broken)}:")
+        for src, lk in broken:
+            print(f"     {src} → '{lk}'")
+
+
+HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyword Vault</title>
+<style>
+  :root {
+    --bg:#f7f7f4; --bg2:#efefea; --panel:#ffffff; --line:#e3e3dc;
+    --ink:#2c2c2e; --muted:#8c8c86; --accent:#7c4ddb; --accent-dim:#c3aee8;
+    --overdue:#cf3b30; --soon:#b8821a; --ok:#3f9142;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    overflow:hidden;}
+  #app{display:grid;grid-template-columns:1fr 330px;height:100vh;}
+  svg{width:100%;height:100vh;display:block;cursor:grab;background:
+    radial-gradient(circle at 42% 38%, #ffffff 0%, var(--bg) 72%);}
+  svg:active{cursor:grabbing;}
+  .link{stroke:#cdcdc5;stroke-width:1.2px;transition:stroke .15s,opacity .15s;}
+  .link.hot{stroke:var(--accent);stroke-width:1.8px;}
+  .node circle{stroke:var(--bg);stroke-width:2px;cursor:pointer;
+    transition:r .15s ease;}
+  .node circle.hot{filter:drop-shadow(0 0 6px var(--accent));}
+  .node text{font-size:11px;fill:var(--muted);pointer-events:none;
+    font-family:var(--mono);transition:fill .15s;}
+  .node text.hot{fill:var(--ink);}
+  .node.dim{opacity:.2;}
+  .link.dim{opacity:.12;}
+
+  aside{background:var(--panel);border-left:1px solid var(--line);
+    padding:18px 16px;overflow-y:auto;}
+  .brand{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
+  .brand b{color:var(--accent);}
+  .brand a{float:right;color:var(--muted);text-decoration:none;font-size:11px;
+    border:1px solid var(--line);padding:2px 8px;border-radius:6px;}
+  .brand a:hover{border-color:var(--accent);color:var(--accent);}
+  .stat{display:flex;gap:12px;margin:14px 0;font-size:12px;color:var(--muted);
+    font-family:var(--mono);}
+  .stat span b{color:var(--ink);}
+  input[type=search]{width:100%;background:var(--bg2);border:1px solid var(--line);
+    color:var(--ink);padding:9px 11px;border-radius:7px;font-size:13px;margin:6px 0 12px;}
+  input[type=search]:focus{outline:none;border-color:var(--accent);}
+  input::placeholder{color:var(--muted);}
+  .chip{display:inline-block;font-family:var(--mono);font-size:11px;
+    border:1px solid var(--line);color:var(--muted);padding:3px 9px;border-radius:20px;
+    margin:0 5px 6px 0;cursor:pointer;transition:.12s;}
+  .chip:hover{border-color:var(--muted);}
+  .chip.on{border-color:var(--accent);color:var(--accent);background:#f1eafb;}
+  hr{border:none;border-top:1px solid var(--line);margin:15px 0;}
+  #detail h2{font-size:17px;margin:2px 0 4px;color:var(--ink);}
+  #detail .meta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px;}
+  #detail .md{font-size:13px;line-height:1.65;color:#3d3d3f;}
+  #detail .md h2{font-size:12px;color:var(--accent);margin:14px 0 4px;
+    font-weight:600;text-transform:uppercase;letter-spacing:.05em;}
+  #detail .md code{background:var(--bg2);padding:1px 5px;border-radius:4px;
+    font-family:var(--mono);font-size:12px;color:var(--accent);}
+  #detail .md a.wl{color:var(--accent);cursor:pointer;text-decoration:none;
+    border-bottom:1px dashed var(--accent-dim);}
+  #detail .md a.wl:hover{background:#f1eafb;}
+  #detail .md ul{padding-left:18px;margin:4px 0;}
+  .backlinks{margin-top:16px;}
+  .backlinks .h{font-family:var(--mono);font-size:11px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .backlinks a{display:block;color:var(--accent);font-size:13px;cursor:pointer;
+    padding:3px 0;border-bottom:1px solid var(--line);}
+  .backlinks .none{color:var(--muted);font-size:12px;}
+  #detail .empty{color:var(--muted);font-size:13px;line-height:1.6;}
+  .legend{font-size:11px;color:var(--muted);line-height:1.9;font-family:var(--mono);}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;
+    vertical-align:middle;}
+  .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="graph"></svg>
+  <aside>
+    <div class="brand"><b>◈</b> Keyword Vault <a href="graph-3d.html">3D ↗</a></div>
+    <div class="stat">
+      <span>노드 <b id="s-n">0</b></span>
+      <span>연결 <b id="s-e">0</b></span>
+      <span>연체 <b id="s-o" style="color:var(--overdue)">0</b></span>
+    </div>
+    <input type="search" id="q" placeholder="키워드 검색…" autocomplete="off">
+    <div id="tagfilters"></div>
+    <hr>
+    <div id="detail">
+      <div class="empty">노드를 클릭하면 정의·연결·백링크가 표시된다.<br>
+        본문의 <span style="color:var(--accent)">[[위키링크]]</span> 도 클릭 가능하다.</div>
+    </div>
+    <hr>
+    <div class="legend">
+      <div><span class="dot" style="background:var(--overdue)"></span>복습 연체</div>
+      <div><span class="dot" style="background:var(--soon)"></span>3일 내 복습</div>
+      <div><span class="dot" style="background:var(--ok)"></span>여유</div>
+      <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__ · 노드 크기 = 연결 수 · 단일 파일</div>
+    </div>
+  </aside>
+</div>
+<script>/*__D3__*/</script>
+<script>
+const DATA = __DATA__;
+const W = window.innerWidth - 330, H = window.innerHeight;
+const byId = {}; DATA.nodes.forEach(n=>byId[n.id]=n);
+const palette = d3.scaleOrdinal(d3.schemeTableau10);
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function dueColor(d){
+  if(d.due===null) return "#b3b3ac";
+  if(d.due<0) return css("--overdue");
+  if(d.due<=3) return css("--soon");
+  return css("--ok");
+}
+const svg=d3.select("#graph").attr("viewBox",[0,0,W,H]);
+const g=svg.append("g");
+svg.call(d3.zoom().scaleExtent([0.3,4]).on("zoom",e=>g.attr("transform",e.transform)));
+const sim=d3.forceSimulation(DATA.nodes)
+  .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(95).strength(.55))
+  .force("charge",d3.forceManyBody().strength(-300))
+  .force("center",d3.forceCenter(W/2,H/2))
+  .force("collide",d3.forceCollide(d=>11+d.degree*2.2));
+const link=g.append("g").selectAll("line").data(DATA.links).join("line").attr("class","link");
+const node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","node")
+  .call(d3.drag()
+    .on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+    .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y;})
+    .on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+node.append("circle").attr("r",d=>6+d.degree*2)
+  .attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5)
+  .on("click",(e,d)=>{select(d);e.stopPropagation();});
+node.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>d.id);
+sim.on("tick",()=>{
+  link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
+      .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+  node.attr("transform",d=>`translate(${d.x},${d.y})`);
+});
+document.getElementById("s-n").textContent=DATA.nodes.length;
+document.getElementById("s-e").textContent=DATA.links.length;
+document.getElementById("s-o").textContent=DATA.nodes.filter(n=>n.due!==null&&n.due<0).length;
+
+const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
+const tf=document.getElementById("tagfilters");
+let activeTags=new Set();
+tags.forEach(t=>{
+  const c=document.createElement("span");c.className="chip";c.textContent=t;
+  c.onclick=()=>{activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
+    c.classList.toggle("on");applyFilter();};
+  tf.appendChild(c);
+});
+function applyFilter(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  node.classed("dim",d=>{
+    const tagHit=activeTags.size===0||activeTags.has(d.tag);
+    const qHit=!q||d.id.toLowerCase().includes(q);
+    return !(tagHit&&qHit);
+  });
+}
+document.getElementById("q").addEventListener("input",applyFilter);
+
+const adj={};
+DATA.links.forEach(l=>{
+  const s=l.source.id||l.source,t=l.target.id||l.target;
+  (adj[s]=adj[s]||new Set()).add(t);(adj[t]=adj[t]||new Set()).add(s);
+});
+function select(d){showDetail(d);highlight(d);}
+function highlight(d){
+  const nb=adj[d.id]||new Set();
+  node.classed("dim",n=>n.id!==d.id&&!nb.has(n.id));
+  node.select("circle").classed("hot",n=>n.id===d.id);
+  node.select("text").classed("hot",n=>n.id===d.id||nb.has(n.id));
+  link.classed("dim",l=>!(l.source.id===d.id||l.target.id===d.id))
+      .classed("hot",l=>l.source.id===d.id||l.target.id===d.id);
+}
+svg.on("click",()=>{
+  node.classed("dim",false);node.select("circle").classed("hot",false);
+  node.select("text").classed("hot",false);link.classed("dim",false).classed("hot",false);
+  applyFilter();
+});
+window.goNode=function(term){const d=byId[term];if(d)select(d);};
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function inline(s){
+  return esc(s)
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,t,a)=>
+      byId[t]?`<a class="wl" onclick="goNode('${t.replace(/'/g,"\\'")}')">${esc(a||t)}</a>`:esc(a||t))
+    .replace(/`([^`]+)`/g,"<code>$1</code>");
+}
+function mdToHtml(md){
+  return md.split("\n").map(line=>{
+    if(line.startsWith("## ")) return "<h2>"+esc(line.slice(3))+"</h2>";
+    if(line.startsWith("- ")) return "<li>"+inline(line.slice(2))+"</li>";
+    if(line.trim()==="") return "";
+    return "<p>"+inline(line)+"</p>";
+  }).join("").replace(/(<li>.*?<\/li>)+/g,m=>"<ul>"+m+"</ul>");
+}
+function showDetail(d){
+  let badge;
+  if(d.due===null) badge=`<span class="due-badge" style="background:#ededea;color:#8c8c86">복습 미설정</span>`;
+  else if(d.due<0) badge=`<span class="due-badge" style="background:#fbe6e4;color:var(--overdue)">${-d.due}일 연체</span>`;
+  else if(d.due===0) badge=`<span class="due-badge" style="background:#f7eed8;color:var(--soon)">오늘 복습</span>`;
+  else badge=`<span class="due-badge" style="background:#e6f3e7;color:var(--ok)">${d.due}일 후</span>`;
+  const bl=d.backlinks.length
+    ? d.backlinks.map(t=>`<a onclick="goNode('${t.replace(/'/g,"\\'")}')">← ${esc(t)}</a>`).join("")
+    : `<div class="none">없음</div>`;
+  document.getElementById("detail").innerHTML=
+    `<h2>${esc(d.id)}</h2>
+     <div class="meta">${d.year}/${d.week} · 연결 ${d.degree} · 복습 ${d.reps}회 · ${badge}</div>
+     <div class="md">${mdToHtml(d.body)}</div>
+     <div class="backlinks"><div class="h">백링크 (나를 참조)</div>${bl}</div>`;
+}
+</script>
+</body>
+</html>"""
+
+
+HTML_3D = r"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyword Vault · 3D</title>
+<style>
+  :root {
+    --bg:#f7f7f4; --bg2:#efefea; --panel:#ffffff; --line:#e3e3dc;
+    --ink:#2c2c2e; --muted:#8c8c86; --accent:#7c4ddb; --accent-dim:#c3aee8;
+    --overdue:#cf3b30; --soon:#b8821a; --ok:#3f9142;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;}
+  #app{display:grid;grid-template-columns:1fr 330px;height:100vh;}
+  #graph{width:100%;height:100vh;}
+  aside{background:var(--panel);border-left:1px solid var(--line);padding:18px 16px;overflow-y:auto;}
+  .brand{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
+  .brand b{color:var(--accent);}
+  .brand a{float:right;color:var(--muted);text-decoration:none;font-size:11px;
+    border:1px solid var(--line);padding:2px 8px;border-radius:6px;}
+  .brand a:hover{border-color:var(--accent);color:var(--accent);}
+  .stat{display:flex;gap:12px;margin:14px 0;font-size:12px;color:var(--muted);font-family:var(--mono);}
+  .stat span b{color:var(--ink);}
+  input[type=search]{width:100%;background:var(--bg2);border:1px solid var(--line);
+    color:var(--ink);padding:9px 11px;border-radius:7px;font-size:13px;margin:6px 0 12px;}
+  input[type=search]:focus{outline:none;border-color:var(--accent);}
+  input::placeholder{color:var(--muted);}
+  .chip{display:inline-block;font-family:var(--mono);font-size:11px;
+    border:1px solid var(--line);color:var(--muted);padding:3px 9px;border-radius:20px;
+    margin:0 5px 6px 0;cursor:pointer;transition:.12s;}
+  .chip:hover{border-color:var(--muted);}
+  .chip.on{border-color:var(--accent);color:var(--accent);background:#f1eafb;}
+  .hint{font-size:11px;color:var(--muted);line-height:1.7;margin:2px 0 4px;}
+  hr{border:none;border-top:1px solid var(--line);margin:15px 0;}
+  #detail h2{font-size:17px;margin:2px 0 4px;color:var(--ink);}
+  #detail .meta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px;}
+  #detail .md{font-size:13px;line-height:1.65;color:#3d3d3f;}
+  #detail .md h2{font-size:12px;color:var(--accent);margin:14px 0 4px;
+    font-weight:600;text-transform:uppercase;letter-spacing:.05em;}
+  #detail .md code{background:var(--bg2);padding:1px 5px;border-radius:4px;
+    font-family:var(--mono);font-size:12px;color:var(--accent);}
+  #detail .md a.wl{color:var(--accent);cursor:pointer;text-decoration:none;
+    border-bottom:1px dashed var(--accent-dim);}
+  #detail .md a.wl:hover{background:#f1eafb;}
+  #detail .md ul{padding-left:18px;margin:4px 0;}
+  .backlinks{margin-top:16px;}
+  .backlinks .h{font-family:var(--mono);font-size:11px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .backlinks a{display:block;color:var(--accent);font-size:13px;cursor:pointer;
+    padding:3px 0;border-bottom:1px solid var(--line);}
+  .backlinks .none{color:var(--muted);font-size:12px;}
+  #detail .empty{color:var(--muted);font-size:13px;line-height:1.6;}
+  .legend{font-size:11px;color:var(--muted);line-height:1.9;font-family:var(--mono);margin-top:14px;}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
+  .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="graph"></div>
+  <aside>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <a href="graph.html">2D ↗</a></div>
+    <div class="stat">
+      <span>노드 <b id="s-n">0</b></span>
+      <span>연결 <b id="s-e">0</b></span>
+      <span>연체 <b id="s-o" style="color:var(--overdue)">0</b></span>
+    </div>
+    <input type="search" id="q" placeholder="키워드 검색…" autocomplete="off">
+    <div id="tagfilters"></div>
+    <div class="hint">드래그 회전 · 스크롤 줌 · 우클릭드래그 이동 · 노드 클릭 포커스</div>
+    <hr>
+    <div id="detail">
+      <div class="empty">노드를 클릭하면 정의·연결·백링크가 표시된다.<br>
+        본문의 <span style="color:var(--accent)">[[위키링크]]</span> 도 클릭 가능하다.</div>
+    </div>
+    <hr>
+    <div class="legend">
+      <div>노드 색 = 태그(클러스터) · 크기 = 연결 수</div>
+      <div style="margin-top:6px">복습 상태는 클릭 시 우측 배지로 표시:</div>
+      <div><span class="dot" style="background:var(--overdue)"></span>연체
+        <span class="dot" style="background:var(--soon);margin-left:10px"></span>3일 내
+        <span class="dot" style="background:var(--ok);margin-left:10px"></span>여유</div>
+      <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__</div>
+    </div>
+  </aside>
+</div>
+__FG3D_SCRIPT__
+<script>
+const DATA = __DATA__;
+const byId = {}; DATA.nodes.forEach(n=>byId[n.id]=n);
+const TABLEAU=["#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f",
+               "#edc948","#b07aa1","#ff9da7","#9c755f","#bab0ac"];
+const tagColor={}; let _ci=0;
+function palette(t){ if(!(t in tagColor)) tagColor[t]=TABLEAU[_ci++%TABLEAU.length]; return tagColor[t]; }
+
+const elem = document.getElementById("graph");
+const Graph = ForceGraph3D()(elem)
+  .backgroundColor("#f7f7f4")
+  .graphData(DATA)
+  .nodeId("id")
+  .nodeVal(n => 1.5 + n.degree * 1.2)
+  .nodeColor(n => palette(n.tag))
+  .nodeOpacity(0.9)
+  .nodeResolution(10)
+  .nodeThreeObjectExtend(true)
+  .nodeThreeObject(n => {
+    const s = new SpriteText(n.id);
+    s.color = "#2c2c2e";
+    s.backgroundColor = "rgba(247,247,244,0.7)";
+    s.padding = 1.2;
+    s.borderRadius = 2;
+    s.textHeight = 4;
+    s.position.set(0, 6 + n.degree, 0);
+    return s;
+  })
+  .linkColor(() => "#c2c2ba")
+  .linkOpacity(0.5)
+  .linkWidth(0.5)
+  .warmupTicks(80)
+  .cooldownTicks(60)
+  .onNodeClick(n => { showDetail(n); focusNode(n); });
+
+function nodeOf(x){ return typeof x === "object" ? x : byId[x]; }
+let activeTags = new Set();
+function passNode(n){
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const tagHit = activeTags.size===0 || activeTags.has(n.tag);
+  const qHit = !q || n.id.toLowerCase().includes(q);
+  return tagHit && qHit;
+}
+function applyFilter(){
+  Graph.nodeVisibility(passNode)
+       .linkVisibility(l => passNode(nodeOf(l.source)) && passNode(nodeOf(l.target)));
+}
+document.getElementById("q").addEventListener("input", applyFilter);
+
+const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
+const tf=document.getElementById("tagfilters");
+tags.forEach(t=>{
+  const c=document.createElement("span");c.className="chip";c.textContent=t;
+  c.onclick=()=>{activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
+    c.classList.toggle("on");applyFilter();};
+  tf.appendChild(c);
+});
+
+function focusNode(node){
+  const dist=90;
+  const r=1+dist/Math.hypot(node.x||1,node.y||1,node.z||1);
+  Graph.cameraPosition({x:(node.x||0)*r,y:(node.y||0)*r,z:(node.z||0)*r}, node, 1000);
+}
+
+document.getElementById("s-n").textContent=DATA.nodes.length;
+document.getElementById("s-e").textContent=DATA.links.length;
+document.getElementById("s-o").textContent=DATA.nodes.filter(n=>n.due!==null&&n.due<0).length;
+
+window.goNode=function(term){const d=byId[term];if(d){showDetail(d);focusNode(d);}};
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function inline(s){
+  return esc(s)
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,t,a)=>
+      byId[t]?`<a class="wl" onclick="goNode('${t.replace(/'/g,"\\'")}')">${esc(a||t)}</a>`:esc(a||t))
+    .replace(/`([^`]+)`/g,"<code>$1</code>");
+}
+function mdToHtml(md){
+  return md.split("\n").map(line=>{
+    if(line.startsWith("## ")) return "<h2>"+esc(line.slice(3))+"</h2>";
+    if(line.startsWith("- ")) return "<li>"+inline(line.slice(2))+"</li>";
+    if(line.trim()==="") return "";
+    return "<p>"+inline(line)+"</p>";
+  }).join("").replace(/(<li>.*?<\/li>)+/g,m=>"<ul>"+m+"</ul>");
+}
+function showDetail(d){
+  let badge;
+  if(d.due===null) badge=`<span class="due-badge" style="background:#ededea;color:#8c8c86">복습 미설정</span>`;
+  else if(d.due<0) badge=`<span class="due-badge" style="background:#fbe6e4;color:var(--overdue)">${-d.due}일 연체</span>`;
+  else if(d.due===0) badge=`<span class="due-badge" style="background:#f7eed8;color:var(--soon)">오늘 복습</span>`;
+  else badge=`<span class="due-badge" style="background:#e6f3e7;color:var(--ok)">${d.due}일 후</span>`;
+  const bl=d.backlinks.length
+    ? d.backlinks.map(t=>`<a onclick="goNode('${t.replace(/'/g,"\\'")}')">← ${esc(t)}</a>`).join("")
+    : `<div class="none">없음</div>`;
+  document.getElementById("detail").innerHTML=
+    `<h2>${esc(d.id)}</h2>
+     <div class="meta">${d.year}/${d.week} · 연결 ${d.degree} · 복습 ${d.reps}회 · ${badge}</div>
+     <div class="md">${mdToHtml(d.body)}</div>
+     <div class="backlinks"><div class="h">백링크 (나를 참조)</div>${bl}</div>`;
+}
+window.addEventListener("resize", ()=>{ Graph.width(elem.clientWidth).height(elem.clientHeight); });
+</script>
+</body>
+</html>"""
+
+if __name__ == "__main__":
+    main()

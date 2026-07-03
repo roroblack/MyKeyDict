@@ -1,0 +1,72 @@
+# HISTORY.md — MyKeyDict 작업 기록
+
+> 모든 작업 진행사항을 시간순으로 기록한다. 최신 항목이 위로 오도록 추가한다.
+> 규칙은 [RULE.md](RULE.md) 참조.
+
+---
+
+## 2026-07-01
+
+### 14:49 — G5 추가: 워크스페이스 하베스터 (변경사항 → 키워드 → 별도 볼트 레포)
+- 사용자 제안: 상위 작업폴더를 정하면 내부 프로젝트들의 **변경사항을 감지**하고, 거기서 **키워드를 잡아**
+  **별도 키워드-노트 레포**에 **지속 업데이트**하는 기능.
+- 그라운딩: 상위 `test_workspace/`에 프로젝트 10개. `jira_for_me`는 git 레포(커밋 `fix: bootstrap TDZ 버그 수정 +
+  randomBytes 정적 import` → 키워드 풍부). 다수는 git 미초기화("plain") → 변경감지는 **git 로그 + 파일 폴백** 둘 다 필요.
+- 설계: G4를 "임포터 프레임워크"로 승격하고 **소스 하나 추가**(DeonLv 블로그 ∥ 워크스페이스 개발활동, 같은 추출 파이프라인).
+  키워드-볼트는 소스와 **분리된 독립 레포**(I-7), **증분 watermark**(I-8).
+- 사용자 결정: **하이브리드**(고신뢰 자동 승격 + 저신뢰 인박스) + **인박스 리뷰**(`notes/_inbox/`·`status:new`·`INBOX.md`
+  체크리스트로 확인·수정·삭제, `make harvest-apply`로 승격/휴지통). 추가 제안 채택: **중복 병합(KURE 유사도)**·
+  **신뢰도 자동승격**·**`harvest:` git 격리**(auto_git_push 재사용 가능).
+- 갱신: overview §3.2 **G5**·§5 **I-7/I-8**·§6 마일스톤(**M-Harvest**), 트래커 M-Harvest 6 task·Progress Log, TODO.md, 본 HISTORY.
+  코드 변경 없음. 폴백/하드코딩 사용: 없음.
+
+### 11:25 — Layer 1 임베딩 재확인 + 정정 (KURE-v1 유지, EmbeddingGemma 제외)
+- 사용자 요청으로 KURE-v1 최신성 재조사. 모델 카드 확인: base **BGE-M3**, **0.6B**, 8192 컨텍스트, **MIT**, 2024 출시,
+  **KURE-v2/후속 없음** → 한국어 특화 1순위 유지(사용자 가정 성립).
+- **뉘앙스(A-4)**: KURE-v1은 2024 모델. 범용 다국어 최신 **Qwen3-Embedding**(Apache 2.0, MTEB 다국어 상위, 0.6B/4B)이
+  실데이터에선 앞설 수 있는 도전자 → 확정 전 A/B 필요.
+- **정정(A-5)**: 앞서 경량 대안으로 적은 **EmbeddingGemma-300M은 한국어 검색 점수 매우 낮음**(HF 공식 토론) → 한국어 부적합.
+  경량/대안을 **BGE-M3 / Qwen3-Embedding-0.6B**로 교체.
+- **정정된 Layer 1**: 1순위 KURE-v1 / 도전자 Qwen3-Embedding 0.6B·4B / 폴백 BGE-M3. 최종은 IMPAI-002/004 A/B.
+- 갱신: `report_20260701_1046.md` §6c(재확인·정정·출처), overview G4 결정줄, 트래커 M-Import-AI 주석·IMPAI-002, TODO.md, 본 HISTORY. 코드 변경 없음.
+
+### 11:10 — 생성 모델 정정 (Qwen3 4B → Gemma 4 E4B)
+- 사용자 지적으로 재조사: 직전 Layer 2 추천 "Qwen3 4B"가 한 세대 구식이었음(A-5 정정). 현행 최신 세대는
+  **Gemma 4**(2026-04-02, **Apache 2.0**, Gemini 3 연구 기반)와 Qwen 3.5/3.6.
+- **정정 결정**: Layer 2(정의 초안) 기본 = **Gemma 4 E4B**(4.5B 유효/8B 총, 128K, **텍스트+이미지+오디오**,
+  Apache 2.0) — DeonLv 스크린샷 캡션 보너스. **한국어 텍스트 대안 = Qwen 3.5/3.6 4B**(소스들이 CJK 출력은
+  Qwen 우위로 평가). 최종은 IMPAI-004 소규모 A/B. **Layer 1(범주 분류·연결)은 KURE-v1 그대로** — Gemma 4는 생성 LLM이라 임베딩을 대체하지 않음.
+- 갱신: `report_20260701_1046.md` §6b(추가 정정·출처), overview G4 결정줄, 트래커 M-Import-AI 주석·IMPAI-003, TODO.md, 본 HISTORY. 코드 변경 없음.
+
+### 10:46 — G4 설계(DeonLv 임포터 + 로컬 모델) + 모델 리서치
+- 사용자 저장소 [roroblack/DeonLv](https://github.com/roroblack/DeonLv) 분석: GitHub Pages 학습 블로그,
+  고유 글 **56개**(+`_base64` 36·`.old` 1 중복). 각 글에 `og:title`·`meta description`·`CH 01~08` 헤딩 등
+  구조화 메타. `index.html`에 **범주 칩 존재**(일자31·회고10·실습7·기타4). "선택한 범주별 표시"는
+  keyword-vault **기존 태그 필터**에 이 범주/주제를 태그로 실어 그대로 구현 가능 → **feasible** 결론.
+- **웹 리서치**로 로컬 모델 선정(2026-07 스냅샷): 범주 분류·연결(Layer 1)=**KURE-v1**(한국어 특화,
+  경량 대안 EmbeddingGemma-300M) / 정의 초안(Layer 2, 옵션)=**Qwen3 4B**(Ollama). 전부 **로컬**이라
+  file-over-app(R0-5) 유지. 보고서 2종: [report_20260701_1046.md](docs/reports/report_20260701_1046.md)(+_easy).
+- 설계 반영: overview에 **G4** 이식 항목 + **I-6**(모델은 옵션 보강 레이어) 추가, 마일스톤 개요에
+  **M-Import**(규칙 기반)·**M-Import-AI**(모델 옵션) 삽입. 트래커에 두 마일스톤 9개 task 추가.
+- 사용자 지시 반영: 루트 **[TODO.md](TODO.md)** 신설 — 작업할 사항을 체크리스트로 누적·체크하며 진행.
+  RULE §4에 규칙 추가(TODO.md는 상시 러닝 체크리스트, `implementation_todo.md`는 상세 트래커).
+- **상태**: G4 설계·리서치 `DONE`. 코드 변경 없음. 폴백/하드코딩 사용: 없음.
+
+---
+
+## 2026-06-30
+
+### 17:48 — 프로젝트 거버넌스 도입 + 통합 계획 수립 (M0)
+- 프로젝트 현황 분석: `prototype/`에 두 후보(claude/keyword-vault, manus/keyword_dictionary) 존재.
+  베이스로 **claude/keyword-vault** 채택 결정(file-over-app·키워드=파일·`[[링크]]`·SM-2·D3 인라인 그래프).
+  manus에서 **자동 git 커밋·주간 롤업·워드클라우드**를 이식 대상으로 선정. 상세 비교는
+  [docs/init_plans/integration_overview.md](docs/init_plans/integration_overview.md).
+- Modulyth 컨벤션을 차용해 거버넌스 체계 도입:
+  - [RULE.md](RULE.md) 생성 — 절대규칙(R0-1~R0-5, file-over-app 승격), 할루시네이션 방지(A-1~A-6),
+    하네스 기법(H-1~H-7), 보고서 2종, 폴백 정책, 체크리스트.
+  - [HISTORY.md](HISTORY.md) 생성(본 파일).
+  - `docs/{init_plans,plans,reports,todo_list}/` 구조 생성.
+- 통합 계획서 작성: [docs/plans/plan_M1_20260630_1748.md](docs/plans/plan_M1_20260630_1748.md).
+  진행 추적판: [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md).
+- **상태**: M0(거버넌스·계획) `DONE`. 코드 통합(M1~)은 미착수 — 계획서 승인 후 진행.
+- 검증: 문서 생성만 수행, 코드 변경 없음. 폴백/하드코딩 사용: 없음.

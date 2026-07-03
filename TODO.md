@@ -1,0 +1,66 @@
+# TODO.md — MyKeyDict 러닝 체크리스트
+
+> 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
+> 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
+> [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
+> Last updated: 2026-07-01 14:49
+
+---
+
+## 완료 (Done)
+
+- [x] 프로젝트 현황 분석 (claude/manus 프로토타입 비교)
+- [x] 거버넌스 도입 — RULE.md / HISTORY.md / docs 4-folder
+- [x] 통합 설계서 작성 (integration_overview) — 베이스=keyword-vault, 이식 G1~G3
+- [x] M1 계획서 + 상세 트래커 작성
+- [x] DeonLv 저장소 분석 (56글, 범주칩 확인) → 임포터 feasible 결론
+- [x] 웹 리서치로 로컬 모델 선정 (임베딩 KURE-v1 / 생성 Qwen3 4B) → 보고서 2종
+- [x] 생성 모델 정정: Qwen3 4B → **Gemma 4 E4B**(2026-04, Apache 2.0·멀티모달) → 리포트 §6b 추가
+- [x] Layer 1 재확인: **KURE-v1 유지**(후속 없음), 경량대안 EmbeddingGemma→**BGE-M3/Qwen3-Embedding**로 정정(한국어 부적합) → 리포트 §6c
+- [x] G5(워크스페이스 하베스터) 설계 채택: 하이브리드+인박스 리뷰 → overview G5·M-Harvest 마일스톤 추가
+- [x] G4 + 마일스톤 M-Import / M-Import-AI 설계 반영 (overview·트래커·HISTORY)
+- [x] 루트 TODO.md 신설
+
+## 지금 할 일 (Now)
+
+- [ ] **다음 결정**: M1(베이스 승격+자동커밋) 먼저 vs M-Import(DeonLv 임포터) 먼저 — 사용자 선택 대기
+
+## 예정 (Backlog)
+
+### M1 — 베이스 승격 + G1 자동 커밋
+- [ ] keyword-vault 본체를 루트로 복사 승격
+- [ ] `scripts/commit.py` (git 없으면 경고+건너뜀)
+- [ ] `new.py`/`review.py`에 `--commit/--no-commit`
+- [ ] Makefile·README 갱신
+- [ ] `tests/test_commit.py` + build 회귀
+- [ ] 자체검토 + 보고서 2종 + 트래커/HISTORY
+
+### M-Import — DeonLv 임포터 (규칙 기반, 의존성 0)
+- [ ] HTML 파서 (og:title/h1→term, description→정의, CH 헤딩→핵심)
+- [ ] 범주 태깅 (index 범주칩 + 파일명 주제)
+- [ ] 노트 생성 (notes/…/term.md + 링크)
+- [ ] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인
+- [ ] 검증 + 보고서 2종 + 트래커/HISTORY
+
+### M-Import-AI — 로컬 모델 보강 (옵션)
+- [ ] provider 인터페이스 + `--enrich embed|llm` (모델 없으면 강등)
+- [ ] Layer 1 임베딩(KURE-v1): 범주 자동분류 + 자동 링크 (Qwen3-Embedding·BGE-M3와 A/B로 최종 선정)
+- [ ] Layer 2 생성(Gemma 4 E4B, 옵션): 정의 초안 (검토 후 커밋)
+- [ ] 소규모 모델 비교 + 의존성 격리 문서화 + 보고서 2종
+
+### M-Harvest — 워크스페이스 하베스터 (G5, 별도 볼트 레포에 지속 업데이트)
+- [ ] 소스 스캐너 + 변경 감지 (git 증분 + non-git 파일 폴백, watermark)
+- [ ] 변경→키워드 추출 (M-Import 코어 재사용)
+- [ ] 중복 병합 (KURE 유사도 → 기존 노트에 재등장 append)
+- [ ] `notes/_inbox/` 스테이징 + `INBOX.md` 체크리스트
+- [ ] `make harvest-apply` (체크→승격, 미체크→휴지통) + 신뢰도 자동승격
+- [ ] include/exclude·시크릿 배제 + 실 워크스페이스 검증 + 보고서 2종
+
+### M2 — 주간 롤업(G2)
+- [ ] `stats.py` 주차 집계 → `notes/YYYY/Wnn/_index.md` 생성 + `make rollup`
+
+### M3 — 빈도 시각화(G3)
+- [ ] `build.py` 인라인 워드클라우드/빈도 패널 (외부 도구 0)
+
+### M4 — 영속성·릴리스
+- [ ] 루트 `git init` + 오프라인 graph.html 열림 검증 + README 최종화

@@ -1,0 +1,183 @@
+# MyKeyDict Implementation TODO
+
+> Created: 2026-06-30
+> Scope: 두 프로토타입(claude/manus) 통합 작업을 추적하는 단일 진행판
+> Current executable plan: `docs/plans/plan_M1_20260630_1748.md`
+> Design source: `docs/init_plans/integration_overview.md`
+> Rule: `DONE`은 코드 작성 + 실제 실행 검증(또는 테스트)까지 끝난 경우에만 표시한다. ([RULE.md](../../RULE.md))
+
+---
+
+## 0. Current Focus
+
+| Field | Value |
+|---|---|
+| Active phase | `M0` 거버넌스 `DONE` + G4 리서치 `DONE` (다음 구현: `M1`) |
+| Active plan | `docs/plans/plan_M1_20260630_1748.md` (G4는 M-Import 계획서 예정) |
+| Next task | `M1-001` — keyword-vault 본체를 루트로 승격 |
+| Current status | `DONE` (M0, G4 리서치) / `TODO` (M1~, M-Import~) |
+| Last updated | 2026-07-01 10:46 |
+
+---
+
+## 1. Status Legend
+
+| Status | Meaning |
+|---|---|
+| `TODO` | 시작 전 |
+| `DOING` | 현재 작업 중 |
+| `REVIEW` | 구현 완료, 검토 또는 테스트 보강 필요 |
+| `DONE` | 구현과 검증 완료 |
+| `BLOCKED` | 결정, 의존성, 외부 도구 문제로 진행 불가 |
+
+Update rules:
+- 작업 시작 시 해당 row를 `DOING`으로 바꾸고 `Current Focus`를 갱신한다.
+- 구현은 됐지만 검증이 부족하면 `REVIEW`로 둔다.
+- `DONE`은 실제 실행 검증 또는 테스트 통과가 있을 때만 사용한다.
+- 새 결정이 생기면 해당 task의 `Notes`에 짧게 남긴다.
+
+---
+
+## 2. Milestone Map
+
+| Phase | Scope | Primary Source | Status | Progress |
+|---|---|---|---|---|
+| `M0` | 거버넌스 + 통합 설계 | `integration_overview.md` | `DONE` | 4/4 |
+| `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `TODO` | 0/7 |
+| `M2` | G2 주간 롤업(`_index.md`) | (plan_M2 예정) | `TODO` | 0/4 |
+| `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
+| `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | (plan_M-Import 예정) | `TODO` | 0/5 |
+| `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
+| `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
+| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `TODO` | 0/4 |
+
+---
+
+## 3. Dependency Spine
+
+```text
+M0 거버넌스/설계
+  -> M1 베이스 승격 + G1(자동 커밋)
+      -> M2 G2(주간 롤업)
+          -> M3 G3(빈도 시각화)
+              -> M4 git init + 영속성/릴리스 검증
+```
+
+Hard fences:
+- 데이터 SSOT는 `notes/`. `_index.md`·`dist/`·워드클라우드는 파생 산출물(I-1).
+- `dist/graph.html`은 인터넷 없이 열린다 — 런타임 외부 의존 0(I-3, R0-5).
+- 새 외부 의존 추가 금지(표준 라이브러리 + PyYAML) — 추가 시 fallback 리포트(I-4, §5).
+- `prototype/`은 원본 보존 — 통합 작업이 건드리지 않는다.
+
+---
+
+## 4. Task Backlog
+
+### M0 — Governance + Integration Design
+
+| ID | Status | Task | Source | Done Criteria | Notes |
+|---|---|---|---|---|---|
+| `M0-001` | `DONE` | 프로토타입 현황 분석·베이스 선정 | 분석 | claude=베이스, manus=이식(G1~G3) 결정 | overview §2-3 |
+| `M0-002` | `DONE` | RULE.md / HISTORY.md 생성 | Modulyth 컨벤션 | 루트에 생성, R0-5(file over app) 승격 | |
+| `M0-003` | `DONE` | docs/ 4-folder + 통합 설계서 | overview | init_plans/plans/reports/todo_list 생성 | |
+| `M0-004` | `DONE` | M1 계획서 + 진행판 작성 | plan_M1 | 본 문서 + plan_M1 | |
+
+### M1 — Base Promotion + Auto Commit (G1)
+
+| ID | Status | Task | Source | Depends On | Done Criteria | Notes |
+|---|---|---|---|---|---|---|
+| `M1-001` | `TODO` | keyword-vault 본체를 루트로 복사 승격 | `plan_M1 §2`, D-1 | M0 | notes/scripts/templates/vendor/Makefile/requirements/.gitignore 루트 존재 | dist/는 build로 재생성 |
+| `M1-002` | `TODO` | `scripts/commit.py` 신규 (is_git_repo/commit) | `plan_M1 §3` | M1-001 | git 없을 때 경고+건너뜀, 명시 경로만 add | 예외 삼키지 않음(A-5) |
+| `M1-003` | `TODO` | `new.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 노트 생성은 git 무관 성공, 커밋은 부수효과 | 메시지 `add(Wnn):` |
+| `M1-004` | `TODO` | `review.py`에 `--commit/--no-commit` 통합 | `plan_M1 §3`, D-2 | M1-002 | 복습은 git 무관 성공 | 메시지 `review: n cards` |
+| `M1-005` | `TODO` | Makefile·README 갱신(G1 사용법) | `plan_M1 §2` | M1-003, M1-004 | make new/review 흐름 반영, README 통합본 | |
+| `M1-006` | `TODO` | `tests/test_commit.py` + 실데이터 검증 | `plan_M1 §5` | M1-002 | 4 케이스 통과, build 회귀 OK | H-1 |
+| `M1-007` | `TODO` | H-3 자체 검토 + 보고서 2종 + 트래커/HISTORY 갱신 | `plan_M1 §5-6` | M1-001..006 | 엣지 케이스 실행, report_*(+easy), todo+HISTORY 세트 | R0-2/R0-3 |
+
+### M2 — Weekly Rollup (G2)  *(상세는 plan_M2에서 확정)*
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `M2-001` | `TODO` | `stats.py` 확장: 주차별 키워드 집계 | 주차별 추가/복습 수 산출 |
+| `M2-002` | `TODO` | `notes/YYYY/Wnn/_index.md` 자동 생성 | 파생 산출물, 노트에서 재생성 가능(I-1) |
+| `M2-003` | `TODO` | Makefile `make rollup` 타깃 + README | 명령 1개로 인덱스 갱신 |
+| `M2-004` | `TODO` | 검증 + 보고서 2종 + 트래커/HISTORY | 실데이터 8노트로 확인 |
+
+### M3 — Frequency Visualization (G3)  *(상세는 plan_M3에서 확정)*
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `M3-001` | `TODO` | 태그·키워드 빈도 집계 | build 데이터에 빈도 포함 |
+| `M3-002` | `TODO` | `build.py` 인라인 빈도/워드클라우드 패널 | 외부 도구 0, 오프라인 동작(I-3) |
+| `M3-003` | `TODO` | 기간 필터(주/월/연) 연동 | 그래프 UI와 통합 |
+| `M3-004` | `TODO` | 검증 + 보고서 2종 + 트래커/HISTORY | graph.html 실제 열어 확인 |
+
+### M-Import — DeonLv Importer (규칙 기반, Layer 0)  *(상세는 plan_M-Import에서 확정)*
+
+> 소스: [roroblack/DeonLv](https://github.com/roroblack/DeonLv) — 학습 블로그 HTML 56글. 의존성 0(표준 라이브러리).
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `IMP-001` | `TODO` | HTML 파서: `og:title`/`h1`→term, `meta description`/`og:description`→정의, `h2`(CH…)→핵심 | 56글에서 필드 추출, `_base64`/`.old` dedupe |
+| `IMP-002` | `TODO` | 범주 태깅: index.html 범주칩(일자/회고/실습/기타) + 파일명 주제(ml/mysql/dl…) → tags | 각 글에 범주+주제 태그 부여 |
+| `IMP-003` | `TODO` | 노트 생성: `notes/YYYY/Wnn/<term>.md` frontmatter + 정의 + 링크(같은 주제끼리 `[[]]`) | 기존 build/review/stats가 그대로 소비 |
+| `IMP-004` | `TODO` | `import_deonlv.py` CLI + `make import`; graph 태그 필터로 "범주별 표시" 확인 | 실제 build 후 graph.html에서 범주 필터 동작 |
+| `IMP-005` | `TODO` | 검증(H-1/H-3) + 보고서 2종 + TODO.md/트래커/HISTORY 세트 갱신 | 56글 임포트 실행 결과 확인 |
+
+### M-Import-AI — Local Model Enrichment (옵션, Layer 1·2)  *(상세는 plan_M-Import-AI에서 확정)*
+
+> 모델 결정: 임베딩=**KURE-v1**(도전자 Qwen3-Embedding 0.6B/4B, 폴백 BGE-M3 — EmbeddingGemma 한국어 부적합) / 생성=**Gemma 4 E4B**(Apache 2.0·멀티모달, 한국어 대안 Qwen 3.5/3.6 4B). 근거: `report_20260701_1046.md` §6b·§6c.
+> 원칙: 임포트 시 1회 실행, 모델 부재 시 Layer 0으로 우아하게 강등, 출력은 검토 후 커밋(I-6).
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `IMPAI-001` | `TODO` | Extractor provider 인터페이스 + `--enrich embed|llm` 플래그 | 모델 없으면 Layer 0으로 강등 |
+| `IMPAI-002` | `TODO` | Layer 1 임베딩(KURE-v1): 범주 자동분류 + 관련 키워드 자동 `[[링크]]` (실데이터로 Qwen3-Embedding·BGE-M3와 A/B) | 임베딩 유사도로 태그/링크 보강, 최적 모델 선정 |
+| `IMPAI-003` | `TODO` | Layer 2 생성(Gemma 4 E4B, 옵션): 정의 초안·핵심 개념 선별(+이미지 캡션 가능) | 출력은 초안, 자동 커밋 금지(검토 후) |
+| `IMPAI-004` | `TODO` | 소규모 모델 비교(H-1) + 의존성 격리 문서화(§5) + 보고서 2종 + TODO/트래커/HISTORY | DeonLv 샘플로 후보 비교 후 채택 |
+
+### M-Harvest — Workspace Harvester (G5)  *(상세는 plan_M-Harvest에서 확정)*
+
+> 상위 작업폴더의 프로젝트 변경사항 → 키워드 → **별도 볼트 레포**에 지속 업데이트. M-Import 추출 코어 재사용.
+> 사용자 결정: **하이브리드**(고신뢰 자동 승격 + 저신뢰 인박스) + **인박스 리뷰**(체크리스트로 확인·수정·삭제).
+> 불변식 I-7(소스 읽기전용·볼트 분리·승인 후 승격)·I-8(증분 watermark·include/exclude).
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `HARV-001` | `TODO` | 소스 스캐너 + 변경 감지: git log/diff 증분 + non-git 파일(mtime/해시) 폴백, watermark `.harvest/state.json` | 재실행 시 새 변경만 처리 |
+| `HARV-002` | `TODO` | 변경→키워드 추출: 커밋메시지·경로·식별자·README (M-Import 코어 재사용) | 후보 term/요약/origin 산출 |
+| `HARV-003` | `TODO` | 중복 병합: 기존 노트와 동일·의미근접(KURE) 시 새 노트 대신 "재등장" append 제안 | svm 중복 생성 방지 |
+| `HARV-004` | `TODO` | 스테이징+인박스: `notes/_inbox/`에 `status:new` 노트 + `INBOX.md` 체크리스트 생성 | 프로젝트별 그룹·링크·origin |
+| `HARV-005` | `TODO` | 리뷰 반영: `make harvest-apply`(체크→승격, 미체크→`.trash/`) + 신뢰도 자동승격 + `harvest:` 격리 커밋 | 승인 후 본 notes/로 이동 |
+| `HARV-006` | `TODO` | include/exclude·시크릿 배제 + 검증(실 워크스페이스) + 보고서 2종 + TODO/트래커/HISTORY | jira_for_me 등으로 실행 확인 |
+
+### M4 — Persistence + Release  *(상세는 plan_M4에서 확정)*
+
+| ID | Status | Task | Done Criteria |
+|---|---|---|---|
+| `M4-001` | `TODO` | 루트 `git init` + 초기 커밋 컨벤션 정립 | vendor 커밋, dist gitignore |
+| `M4-002` | `TODO` | 오프라인 영속성 검증(graph.html 단독 열기) | 인터넷 차단 후 열림 확인 |
+| `M4-003` | `TODO` | README 최종화 + 사용 시나리오 문서 | new→build→review→rollup 전체 흐름 |
+| `M4-004` | `TODO` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 프로젝트 슬라이스 완료 표기 |
+
+---
+
+## 5. Immediate M1 Checklist
+
+- [ ] `M1-001` 본체 루트 승격
+- [ ] `M1-002` `commit.py` 구현
+- [ ] `M1-003` `new.py` 커밋 통합
+- [ ] `M1-004` `review.py` 커밋 통합
+- [ ] `M1-005` Makefile·README 갱신
+- [ ] `M1-006` 테스트 + build 회귀
+- [ ] `M1-007` 자체 검토 + 보고서 2종 + 트래커/HISTORY
+
+---
+
+## 6. Progress Log
+
+| Date | Actor | Change |
+|---|---|---|
+| 2026-06-30 17:48 | Claude | M0 완료: 현황 분석, 베이스=keyword-vault 선정, manus G1~G3 이식 설계. RULE/HISTORY/docs 4-folder 생성, integration_overview·plan_M1·본 트래커 작성. focus를 `M1-001`로 설정. 코드 변경 없음. |
+| 2026-07-01 10:46 | Claude | G4 추가: DeonLv(학습 블로그 56글) 임포터 + 로컬 모델 보강 설계. 웹 리서치로 모델 선정(임베딩 KURE-v1/EmbeddingGemma-300M, 생성 Qwen3 4B) → `report_20260701_1046.md`(+easy). 마일스톤 `M-Import`·`M-Import-AI`(총 9 task) 추가. overview §3.2 G4·§5 I-6·§6 갱신. 루트 `TODO.md` 신설(사용자 지시). 코드 변경 없음. |
+| 2026-07-01 14:49 | Claude | G5 추가(사용자 제안): 워크스페이스 하베스터 — 상위 작업폴더 변경사항→키워드→별도 볼트 레포 지속 업데이트. G4를 임포터 프레임워크로 승격, 추출 코어 재사용. 사용자 결정: 하이브리드+인박스 리뷰(중복병합·신뢰도 자동승격 추가 제안). 마일스톤 `M-Harvest`(6 task) 추가, overview §3.2 G5·§5 I-7/I-8·§6, 불변식 갱신. 코드 변경 없음. |
