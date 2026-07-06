@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-07-06
+
+### 10:11 — M-Import 착수: 계획서 + IMP-001 추출 코어
+- 계획서 [plan_M-Import_20260706_1011.md](docs/plans/plan_M-Import_20260706_1011.md) 작성: 소스=로컬 DeonLv 체크아웃
+  (네트워크 분리 D-I1), 추출 규칙(term/정의/tags/links 우선순위), dedupe(`_base64`/`.old` 제외), idempotent 노트매핑.
+- **IMP-001 `DONE`**: `scripts/extract.py` — 표준 `html.parser`만(의존성 0, I-4). 함수: `parse_post`(og:title→title→h1→
+  파일명 폴백, meta description→og:description→h2 폴백 + 200자 트림), `should_skip`(_base64/.old/index), `topic_of`
+  (day0527_ml_intro→ml), `date_of`(dayMMDD→날짜, year 파라미터 기본 2026).
+- **검증(H-1)**: `test_extract.py` 7개 통과(누적 **14 passed**). 자체검토에서 h2 앵커 `#` 미제거 발견→헤딩도 `_clean` 적용,
+  회귀로 잠금(H-4). **실데이터 3글**(day0527_ml_intro·day0511_mysql_btree·day0529_svm) 실제 파싱 → term·topic·
+  created·정의 모두 정상(PYTHONIOENCODING=utf-8로 한글 확인).
+- 관찰(A-4): term 이 **글 제목 전체**라 그래프 노드로는 장황. 짧은 핵심어 추출은 M-Import-AI(Gemma4) 몫으로 보류.
+  h2 에 'CH010511' 등 아티팩트(링크/AI용이라 지금은 미사용). 폴백/하드코딩: **없음**(year 는 파라미터 기본값).
+- 다음: `IMP-002`(index.html 범주칩 매핑). 보고서 2종은 M-Import 완료 시점.
+
 ## 2026-07-03
 
 ### 16:44 — M1 완료: G1 자동 커밋 (commit.py + new/review 통합)

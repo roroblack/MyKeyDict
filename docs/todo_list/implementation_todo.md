@@ -12,11 +12,11 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M1` 완료 (다음: `M-Import` G4 임포터 코어) |
-| Active plan | `docs/plans/plan_M1_20260630_1748.md` → 다음 `plan_M-Import` 예정 |
-| Next task | `IMP-001` — DeonLv HTML 파서(추출 코어) |
-| Current status | `DONE` (M1, 7 tests pass) |
-| Last updated | 2026-07-03 16:44 |
+| Active phase | `M-Import` 진행 — `IMP-001` `DONE`, 다음 `IMP-002` |
+| Active plan | `docs/plans/plan_M-Import_20260706_1011.md` |
+| Next task | `IMP-002` — index.html 범주칩 매핑(파일명→회고/실습/일자/기타) |
+| Current status | `DOING` (M-Import) — IMP-001 완료(14 tests) |
+| Last updated | 2026-07-06 10:11 |
 
 ---
 
@@ -118,7 +118,7 @@ Hard fences:
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `IMP-001` | `TODO` | HTML 파서: `og:title`/`h1`→term, `meta description`/`og:description`→정의, `h2`(CH…)→핵심 | 56글에서 필드 추출, `_base64`/`.old` dedupe |
+| `IMP-001` | `DONE` | HTML 파서: `og:title`/`h1`→term, `meta description`/`og:description`→정의, `h2`(CH…)→핵심 | 2026-07-06. `extract.py`(html.parser, 의존성0): parse_post/should_skip/topic_of/date_of. 단위 7 + 실데이터 3글(ml/mysql/svm) 확인. **관찰**: term=제목전체(장황)→짧은핵심어는 M-Import-AI. h2에 'CH010511' 등 아티팩트(링크/AI용이라 보류) |
 | `IMP-002` | `TODO` | 범주 태깅: index.html 범주칩(일자/회고/실습/기타) + 파일명 주제(ml/mysql/dl…) → tags | 각 글에 범주+주제 태그 부여 |
 | `IMP-003` | `TODO` | 노트 생성: `notes/YYYY/Wnn/<term>.md` frontmatter + 정의 + 링크(같은 주제끼리 `[[]]`) | 기존 build/review/stats가 그대로 소비 |
 | `IMP-004` | `TODO` | `import_deonlv.py` CLI + `make import`; graph 태그 필터로 "범주별 표시" 확인 | 실제 build 후 graph.html에서 범주 필터 동작 |
@@ -182,4 +182,5 @@ Hard fences:
 | 2026-07-01 10:46 | Claude | G4 추가: DeonLv(학습 블로그 56글) 임포터 + 로컬 모델 보강 설계. 웹 리서치로 모델 선정(임베딩 KURE-v1/EmbeddingGemma-300M, 생성 Qwen3 4B) → `report_20260701_1046.md`(+easy). 마일스톤 `M-Import`·`M-Import-AI`(총 9 task) 추가. overview §3.2 G4·§5 I-6·§6 갱신. 루트 `TODO.md` 신설(사용자 지시). 코드 변경 없음. |
 | 2026-07-01 14:49 | Claude | G5 추가(사용자 제안): 워크스페이스 하베스터 — 상위 작업폴더 변경사항→키워드→별도 볼트 레포 지속 업데이트. G4를 임포터 프레임워크로 승격, 추출 코어 재사용. 사용자 결정: 하이브리드+인박스 리뷰(중복병합·신뢰도 자동승격 추가 제안). 마일스톤 `M-Harvest`(6 task) 추가, overview §3.2 G5·§5 I-7/I-8·§6, 불변식 갱신. 코드 변경 없음. |
 | 2026-07-03 16:25 | Claude | **첫 코드 작업**: M1 착수. M1-001 `DONE`(keyword-vault 루트 승격, 8노트). 스모크 테스트 통과(Python 3.12.7·pyyaml 6.0.1, build.py→노드8/엣지10, graph.html 293KB D3인라인 오프라인). M4-001 당겨옴 `DONE`(git init·초기커밋 c164bac, prototype/ gitignore). 다음 `M1-002` commit.py. |
+| 2026-07-06 10:11 | Claude | M-Import 착수: 계획서 [plan_M-Import](../plans/plan_M-Import_20260706_1011.md) 작성. **IMP-001 `DONE`** — `scripts/extract.py`(표준 html.parser, 의존성 0): parse_post/should_skip/topic_of/date_of. `test_extract.py` 7개 + 실데이터 3글(ml/mysql/svm) 파싱 확인(term·topic·created·정의 정상). 누적 **14 passed**. 관찰: term=제목전체(장황, 짧은키워드는 AI 몫). 다음 `IMP-002`(범주 매핑). |
 | 2026-07-03 16:44 | Claude | **M1 완료**(7/7). commit.py(G1 헬퍼: git없음 경고+건너뜀·명시경로 격리) + new.py/review.py `--commit/--no-commit`(기본 ON, 커밋은 부수효과 D-2) + Makefile(test·NOCOMMIT)/README. 검증: pytest **7 passed**, build 회귀 OK, H-3 5케이스(한글term·비저장소·no-commit·중복·review조기종료). 보고서 [report_20260703_1644.md](../reports/report_20260703_1644.md)(+easy). 알려진 이슈: 콘솔 cp949 mojibake·make 미설치(python 폴백). 폴백/하드코딩 없음. 다음 `M-Import`. |
