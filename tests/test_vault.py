@@ -74,3 +74,20 @@ def test_days_until_review_computes_relative_to_today():
 def test_wikilink_re_plain_and_aliased():
     text = "[[Transformer]] 와 [[Softmax|소프트맥스]] 를 참고."
     assert V.WIKILINK_RE.findall(text) == ["Transformer", "Softmax"]
+
+
+# ── slug (new.py 와 IMP-003 임포터가 공유 — 회귀) ─────────────────
+def test_slug_basic_and_korean():
+    assert V.slug("Gradient Descent") == "gradient-descent"
+    assert V.slug("어텐션") == "어텐션"
+
+
+def test_slug_all_special_chars_falls_back_to_untitled():
+    assert V.slug("***") == "untitled"
+
+
+# ── week_path ─────────────────────────────────────────────────
+def test_week_path_iso_week_folder(tmp_path):
+    # 2026-05-27 은 ISO 기준 2026년 22주차
+    d = datetime.date(2026, 5, 27)
+    assert V.week_path(d, tmp_path) == tmp_path / "2026" / "W22"

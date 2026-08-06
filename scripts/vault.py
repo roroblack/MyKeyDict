@@ -29,6 +29,28 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
 # 본문 [[위키링크]] (표시 텍스트 `[[Term|표시]]` 형태도 인식, 표시 텍스트는 버림).
 WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
 
+_SLUG_STRIP_RE = re.compile(r"[^\w\s-]")
+_SLUG_WS_RE = re.compile(r"[\s_]+")
+
+
+def slug(term):
+    """term -> 노트 파일명 slug.
+
+    `new.py`(수동 생성)와 M-Import 노트 생성기(IMP-003)가 반드시 같은 규칙을 써야
+    idempotent 판단("같은 term → 같은 파일 경로")이 성립한다 — 두 곳에 따로 두면
+    같은 term이 서로 다른 파일명으로 갈라져 노트가 중복 생성될 수 있다.
+    """
+    s = _SLUG_STRIP_RE.sub("", term.lower())
+    s = _SLUG_WS_RE.sub("-", s).strip("-")
+    # 전부 특수문자뿐인 term(예: "***")이면 빈 문자열이 나온다 — 빈 파일명 방지.
+    return s or "untitled"
+
+
+def week_path(date, notes_dir=NOTES):
+    """date 의 ISO 연/주차 폴더(notes_dir/YYYY/Wnn) Path. 폴더는 만들지 않는다(호출부 책임)."""
+    y, w, _ = date.isocalendar()
+    return Path(notes_dir) / str(y) / f"W{w:02d}"
+
 
 def iter_note_paths(notes_dir=NOTES):
     """notes_dir 아래 `_`로 시작하지 않는 *.md 를 경로순으로 순회한다.

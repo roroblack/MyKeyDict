@@ -46,6 +46,35 @@
   (노트 생성기)에서 태그 조립 시 결정.
 - 다음: `IMP-003`(노트 생성기 — frontmatter+provenance, idempotent, dedupe).
 
+### IMP-003 완료: 노트 생성기 + DeonLv 소스 구조 변화 발견
+- `scripts/notegen.py` 신규: `build_links(posts)`(같은 topic끼리 연결, plan §4) · `render_note(post,
+  links)`(yaml.safe_dump 기반 — new.py를 고친 것과 정확히 같은 이유로 콜론 포함 term 안전) ·
+  `note_path`(created 날짜의 ISO 주차) · `plan_notes`/`write_notes`(판단과 실제 쓰기를 분리해
+  `--dry-run`이 같은 로직을 재사용하도록, plan §7). idempotent(이미 있는 노트는 skip, `overwrite=True`만
+  덮어씀)와 dedupe(배치 내 slug 충돌 시 첫 글만 쓰고 나머지 skip+경고, plan §5)를 모두 구현.
+- **`slug()`/주차폴더 계산을 `vault.py`로 이동**: `new.py`(수동 생성)와 이 임포터가 다른 slug 규칙을 쓰면
+  같은 term이 서로 다른 파일명으로 갈라져 idempotent 판단 자체가 무너진다 — 공유가 정확성 요건이었다.
+- **검증(A-1, H-1, H-3)**: `tests/test_notegen.py` 13케이스(링크·YAML 안전성·provenance·idempotent·
+  overwrite·slug충돌·plan_notes가 파일 I/O 안 함·build.py 통합 파싱). **실데이터 전체 파이프라인**: 실제
+  DeonLv 글 5개(`.blog/ml`·`.blog/sql`·`.blog/python`에서 topic 섞어 fetch)를 `parse_index→parse_post→
+  tags_for→write_notes→build.collect`로 끝까지 실행 — 콜론 포함 term 정상 파싱, 재실행 시 재작성 0건
+  (idempotent 실증), 같은 topic("ml")인 두 글 사이에 엣지 1개 생성 확인. pytest **50 passed**(37+13).
+- **부수 발견(A-4/A-5, 지어내지 않고 실제 fetch로 확인)**: DeonLv 소스가 2026-07-01 분석 이후 실제로
+  바뀌었다. GitHub API로 확인: 글이 **56→67개**로 늘었고, 실제 파일이 `.blog/<topic>/*.html` 하위폴더
+  구조(retro 16·ml 14·dl 10·llm 6·nlp 6·sql 5·analysis 4·crawling 3·python 3)로 재편됐다. 루트
+  `index.html`은 옛 평평한 구조(52개)에 머물러 있어 **실제 파일 15개가 범주칩 없이 존재**(llm 폴더
+  전체가 미등재 등) — IMP-002가 미매핑 파일에 `None`을 반환하도록 설계한 것(임의로 "기타"를 씌우지
+  않음)이 우연이 아니라 지금 실전에서 바로 필요한 설계였음이 실증됨. `.blog/day0511_mysql_btree.old.html`
+  1개(`.old` 패턴) 존재도 재확인(should_skip 회귀 없음).
+- provenance `url` 필드는 `https://github.com/<owner>/<repo>/blob/main/<원본상대경로>` 형태로 조립
+  (실제 curl로 200 확인). GitHub Pages URL(`roroblack.github.io/DeonLv/...`)은 후보에서 제외 —
+  실제 요청해보니 라이브 Pages 사이트가 main 브랜치 index.html과 다른(더 최신으로 보이는) 콘텐츠를
+  서빙 중이라(별도 배포 파이프라인 추정) 파일 단위 딥링크가 404였음(A-4: 확인된 사실과 추정 구분).
+- 실데이터(index.html·post 5개)는 볼트 저장소에 커밋하지 않음(제3자 콘텐츠, 2026-08-06 IMP-002 항목과
+  동일 정책). 폴백/하드코딩: 없음 — `render_note`의 `source="deonlv"` 기본값은 이 모듈이 DeonLv
+  전용 임포터라는 맥락상 정당한 기본값이지 폴백이 아님(§5.1 정의상 "정상 경로 실패 시 비상 경로"가 아님).
+- 다음: `IMP-004`(`import_deonlv.py` CLI — `.blog/**/*.html` **재귀 순회**로 설계해야 함, 위 구조 변화 참조).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

@@ -10,7 +10,6 @@
 
 기본은 생성 후 자동 git 커밋(G1). git 저장소가 아니면 노트는 그대로 만들고 커밋만 건너뛴다.
 """
-import re
 import sys
 import datetime
 from pathlib import Path
@@ -20,18 +19,13 @@ try:
 except ImportError:
     sys.exit("PyYAML 필요: pip install pyyaml")
 
+import vault as V
+from vault import slug  # new.py(수동 생성)와 IMP-003 임포터가 반드시 같은 규칙을 써야 idempotent 성립
 from commit import commit  # scripts/ 가 sys.path[0] 이라 동일 폴더 commit.py 를 import
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
 TODAY = datetime.date.today()
-
-
-def slug(s):
-    s = re.sub(r"[^\w\s-]", "", s.lower())
-    s = re.sub(r"[\s_]+", "-", s).strip("-")
-    # 전부 특수문자뿐인 term(예: "***")이면 빈 문자열이 나온다 — 빈 파일명 방지.
-    return s or "untitled"
 
 
 def build_content(term, tags, links):
@@ -87,8 +81,7 @@ def main():
     tags = [t.strip() for t in arg("--tags").split(",") if t.strip()]
     links = [l.strip() for l in arg("--links").split(",") if l.strip()]
 
-    iso = TODAY.isocalendar()  # (year, week, weekday)
-    folder = NOTES / str(iso[0]) / f"W{iso[1]:02d}"
+    folder = V.week_path(TODAY, NOTES)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{slug(term)}.md"
     if path.exists():
@@ -96,6 +89,7 @@ def main():
 
     content = build_content(term, tags, links)
     path.write_text(content, encoding="utf-8")
+    iso = TODAY.isocalendar()
     print(f"생성: {path.relative_to(ROOT)}")
     print(f"  주차 {iso[0]}-W{iso[1]:02d}  태그 {tags or '-'}  링크 {links or '-'}")
 
