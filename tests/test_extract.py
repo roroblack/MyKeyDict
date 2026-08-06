@@ -79,3 +79,40 @@ def test_empty_doc_falls_back_to_filename():
     assert d["term"] == "day0101_something"   # 파일명 stem
     assert d["definition"] == "(정의 없음)"
     assert d["topic"] == "something"
+
+
+# ── parse_index / category_of / tags_for (IMP-002) ────────────
+# index.html 은 <li class="retro|day|prac|misc"><span class="tag">라벨</span>
+# <a href="파일.html">...</a></li> 구조 — 2026-07 GitHub raw index.html 실물로 확인(A-2).
+# 픽스처(index.html)는 그 구조를 그대로 모사한 축소판(회고1·일자2·실습1·기타1).
+def test_parse_index_maps_filename_to_category():
+    idx = E.parse_index(_read("index.html"))
+    assert idx == {
+        "retrospective_w1w2.html": "회고",
+        "day0511_mysql_btree.html": "일자",
+        "day0527_ml_intro.html": "일자",
+        "ml_practice01_subway.html": "실습",
+        "abstraction.html": "기타",
+    }
+
+
+def test_category_of_known_and_unknown():
+    idx = E.parse_index(_read("index.html"))
+    assert E.category_of("day0527_ml_intro.html", idx) == "일자"
+    # index.html에 없는 파일(예: _base64 변형, 신규 미등록 글) → None, 크래시 없음
+    assert E.category_of("day9999_not_in_index.html", idx) is None
+
+
+def test_tags_for_puts_category_first_then_topic():
+    idx = E.parse_index(_read("index.html"))
+    assert E.tags_for("day0527_ml_intro.html", idx) == ["일자", "ml"]
+    assert E.tags_for("ml_practice01_subway.html", idx) == ["실습", "ml"]
+
+
+def test_tags_for_falls_back_to_topic_only_when_uncategorized():
+    idx = E.parse_index(_read("index.html"))
+    assert E.tags_for("day9999_unlisted.html", idx) == ["unlisted"]
+
+
+def test_parse_index_empty_doc_returns_empty_dict():
+    assert E.parse_index("") == {}

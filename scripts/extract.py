@@ -10,9 +10,11 @@ DeonLv 글(HTML) → 필드 추출 코어 (M-Import Layer 0, 규칙 기반).
 - topic_of(filename):    파일명에서 주제 토큰(ml, mysql, dl…) 추출.
 - date_of(filename, year): 파일명 dayMMDD → 날짜.
 - parse_post(html, filename, year): 글 1개 → {term, definition, topic, created, origin, headings}.
+- parse_index(html):     index.html → {파일명: 범주 라벨}(IMP-002). 마크업 근거는 `_CATEGORY_CLASS` 주석 참조.
+- category_of(filename, index_map) / tags_for(filename, index_map): 범주+주제 태그 조립(IMP-002).
 
-범주(회고/실습/일자/기타)는 index.html 매핑(IMP-002)에서 주입하고, 글 간 링크는 노트 생성기(IMP-003)에서
-같은 topic 끼리 잇는다. 이 모듈은 **파일 하나에서 뽑을 수 있는 것**만 책임진다.
+글 간 링크는 노트 생성기(IMP-003)에서 같은 topic 끼리 잇는다. 이 모듈은 **파일 하나·index.html
+하나에서 뽑을 수 있는 것**만 책임진다 — 여러 파일을 합쳐 노트를 만드는 오케스트레이션은 IMP-004.
 """
 import re
 import html as _html
@@ -83,6 +85,65 @@ def _trim(s, maxlen=200):
     if dot > 40:
         return head[: dot + 1]
     return head.rstrip() + "…"
+
+
+# index.html 의 <li class="..."> 값 → 범주 라벨. 2026-07 GitHub raw index.html 실물로 확인한
+# 마크업(roroblack/DeonLv): <li class="retro|day|prac|misc"><span class="tag">라벨</span>
+# <a href="파일명.html">...</a></li>, <h2 class="grp">그룹명<span class="cnt">N편</span></h2> 로 그룹핑.
+_CATEGORY_CLASS = {
+    "retro": "회고",
+    "day": "일자",
+    "prac": "실습",
+    "misc": "기타",
+}
+
+
+class _IndexCollector(HTMLParser):
+    """index.html 의 <li class="retro|day|prac|misc"> 블록에서 <a href> → 범주 라벨을 수집."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.categories = {}  # 파일명(basename) -> 범주 라벨
+        self._li_category = None
+
+    def handle_starttag(self, tag, attrs):
+        d = dict(attrs)
+        if tag == "li":
+            self._li_category = _CATEGORY_CLASS.get(d.get("class"))
+        elif tag == "a" and self._li_category:
+            href = d.get("href")
+            if href:
+                self.categories[_basename(href)] = self._li_category
+
+    def handle_endtag(self, tag):
+        if tag == "li":
+            self._li_category = None
+
+
+def parse_index(html):
+    """DeonLv index.html → {글 파일명: 범주 라벨("회고"/"일자"/"실습"/"기타")}.
+
+    범주칩이 없는(=index.html에 안 실린) 파일은 이 dict에 없다 — 호출부(category_of)가
+    None 으로 취급한다. `_base64` 변형·`.old` 파일은 index.html이 원래 링크하지 않는다.
+    """
+    c = _IndexCollector()
+    c.feed(html)
+    return c.categories
+
+
+def category_of(filename, index_map):
+    """index_map(parse_index 결과)에서 filename 의 범주 라벨을 찾는다. 없으면 None."""
+    return index_map.get(_basename(filename))
+
+
+def tags_for(filename, index_map):
+    """범주(있으면 첫 태그 — 기존 규약상 첫 태그가 그래프 노드 색) + 주제 토큰 순으로 tags 리스트.
+
+    index.html에 없는 파일은 범주 없이 주제 토큰만 반환한다(빈 문자열 태그를 넣지 않음).
+    """
+    cat = category_of(filename, index_map)
+    topic = topic_of(filename)
+    return [cat, topic] if cat else [topic]
 
 
 class _Collector(HTMLParser):

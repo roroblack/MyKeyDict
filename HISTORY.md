@@ -25,6 +25,27 @@
   `review.py --list` 실제 실행 — 노드8/엣지10/연체8, M1 스모크 테스트 기준값과 동일(회귀 없음 확인).
 - 폴백/하드코딩: 없음. 동작 변화 없음(순수 리팩터) — `term`검증 위치·에러 메시지·SM-2 로직 등은 그대로.
 
+### IMP-002 완료: index.html 범주칩 매핑
+- M-Import 재개. index.html의 실제 마크업을 지어내지 않고(A-2) `raw.githubusercontent.com/
+  roroblack/DeonLv/main/index.html`을 실제로 fetch해 확인: `<h2 class="grp">그룹명<span class="cnt">
+  N편</span></h2>` 아래 `<li class="retro|day|prac|misc"><span class="tag">라벨</span>
+  <a href="파일.html">...</a></li>` 구조. 4개 클래스가 정확히 회고/일자/실습/기타 4범주에 대응.
+- `scripts/extract.py`에 추가(의존성 0 유지, 표준 `html.parser`만): `parse_index(html)` →
+  `{파일명: 범주라벨}`, `category_of(filename, index_map)` → 없으면 None, `tags_for(filename,
+  index_map)` → `[범주, 주제]`(범주 없으면 주제만) — 기존 규약("첫 태그=그래프 노드 색")대로 범주를
+  첫 태그로 둠.
+- **검증(A-1, H-1)**: `tests/test_extract.py`에 단위 5케이스 추가(합성 픽스처
+  `tests/fixtures/deonlv/index.html`, 실제 구조를 축소 모사). **실데이터**: 실제 fetch한
+  index.html(52개 글 전체)을 파싱해 회고10·일자31·실습7·기타4 확인 — 사이트 자체 `<span class="cnt">`
+  표기와 정확히 일치. `index.html` 자기 자신·`_base64` 변형은 매핑에 없음(예상대로, index.html이
+  원래 안 걸기 때문) 확인. 누적 `pytest` **34 passed**.
+- 실제 index.html 원본 파일은 볼트 저장소에 커밋하지 않음(제3자 콘텐츠 — `sources/`를 gitignore
+  하는 것과 같은 이유). 스크래치패드에서만 검증 후 폐기.
+- 폴백/하드코딩: 없음. `category_of`가 미매핑 시 None을 반환하는 것은 폴백이 아니라 "모른다"를
+  정직하게 알리는 것 — 기본 범주("기타")를 임의로 씌우지 않았다(A-4). 기본값 부여 여부는 IMP-003
+  (노트 생성기)에서 태그 조립 시 결정.
+- 다음: `IMP-003`(노트 생성기 — frontmatter+provenance, idempotent, dedupe).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

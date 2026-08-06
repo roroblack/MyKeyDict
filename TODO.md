@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-08-05
+> Last updated: 2026-08-06
 
 ---
 
@@ -32,7 +32,8 @@
 
 - [x] **M-Import 계획서** 작성 (plan_M-Import_20260706_1011)
 - [x] **IMP-001**: `extract.py` 파서 — 단위 7 + 실데이터 3글 확인 (누적 14 passed) ✅
-- [ ] **IMP-002**: index.html 범주칩 매핑(파일명→회고/실습/일자/기타) + 주제 토큰
+- [x] **IMP-002**: index.html 범주칩 매핑(파일명→회고/실습/일자/기타) + 주제 토큰 — 실제 index.html
+  fetch로 마크업 확인, 52글 전체 실데이터 검증(회고10·일자31·실습7·기타4 사이트 표기와 일치) ✅
 - [ ] **IMP-003**: 노트 생성기(frontmatter+provenance, idempotent, dedupe) — *term 장황성 여기서 결정*
 - [ ] **IMP-004**: `import_deonlv.py` CLI + make + G1 커밋 + --dry-run
 - [ ] **IMP-005**: 실 검증 + 보고서 2종
@@ -49,7 +50,7 @@
 
 ### M-Import — DeonLv 임포터 (규칙 기반, 의존성 0)
 - [x] HTML 파서 (og:title/h1→term, description→정의, CH 헤딩→핵심) ✅
-- [ ] 범주 태깅 (index 범주칩 + 파일명 주제)
+- [x] 범주 태깅 (index 범주칩 + 파일명 주제) ✅
 - [ ] 노트 생성 (notes/…/term.md + 링크)
 - [ ] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인
 - [ ] 검증 + 보고서 2종 + 트래커/HISTORY
