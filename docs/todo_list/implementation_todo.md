@@ -2,7 +2,7 @@
 
 > Created: 2026-06-30
 > Scope: 두 프로토타입(claude/manus) 통합 작업을 추적하는 단일 진행판
-> Current executable plan: `docs/plans/plan_M1_20260630_1748.md`
+> Current executable plan: `docs/plans/plan_M-Import_20260706_1011.md`
 > Design source: `docs/init_plans/integration_overview.md`
 > Rule: `DONE`은 코드 작성 + 실제 실행 검증(또는 테스트)까지 끝난 경우에만 표시한다. ([RULE.md](../../RULE.md))
 
@@ -15,8 +15,8 @@
 | Active phase | `M-Import` 진행 — `IMP-001` `DONE`, 다음 `IMP-002` |
 | Active plan | `docs/plans/plan_M-Import_20260706_1011.md` |
 | Next task | `IMP-002` — index.html 범주칩 매핑(파일명→회고/실습/일자/기타) |
-| Current status | `DOING` (M-Import) — IMP-001 완료(14 tests) |
-| Last updated | 2026-07-06 10:11 |
+| Current status | `DOING` (M-Import) — IMP-001 완료. IMP-002 착수 전 사이드 픽스(`new.py` YAML/slug 버그, `vault.py` 파싱 통합) 완료(29 tests) |
+| Last updated | 2026-08-06 |
 
 ---
 
@@ -46,10 +46,10 @@ Update rules:
 | `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `DONE` | 7/7 |
 | `M2` | G2 주간 롤업(`_index.md`) | (plan_M2 예정) | `TODO` | 0/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
-| `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | (plan_M-Import 예정) | `TODO` | 0/5 |
+| `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DOING` | 1/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
-| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `TODO` | 0/4 |
+| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `DOING` | 1/4 |
 
 ---
 
@@ -164,13 +164,15 @@ Hard fences:
 
 ## 5. Immediate M1 Checklist
 
-- [ ] `M1-001` 본체 루트 승격
-- [ ] `M1-002` `commit.py` 구현
-- [ ] `M1-003` `new.py` 커밋 통합
-- [ ] `M1-004` `review.py` 커밋 통합
-- [ ] `M1-005` Makefile·README 갱신
-- [ ] `M1-006` 테스트 + build 회귀
-- [ ] `M1-007` 자체 검토 + 보고서 2종 + 트래커/HISTORY
+> M1 `DONE`(7/7, 2026-07-03). 아래는 완료 기록으로 남긴다 — 최신 상태는 §2 Milestone Map·§4 M1 표 참조.
+
+- [x] `M1-001` 본체 루트 승격
+- [x] `M1-002` `commit.py` 구현
+- [x] `M1-003` `new.py` 커밋 통합
+- [x] `M1-004` `review.py` 커밋 통합
+- [x] `M1-005` Makefile·README 갱신
+- [x] `M1-006` 테스트 + build 회귀
+- [x] `M1-007` 자체 검토 + 보고서 2종 + 트래커/HISTORY
 
 ---
 
@@ -182,5 +184,7 @@ Hard fences:
 | 2026-07-01 10:46 | Claude | G4 추가: DeonLv(학습 블로그 56글) 임포터 + 로컬 모델 보강 설계. 웹 리서치로 모델 선정(임베딩 KURE-v1/EmbeddingGemma-300M, 생성 Qwen3 4B) → `report_20260701_1046.md`(+easy). 마일스톤 `M-Import`·`M-Import-AI`(총 9 task) 추가. overview §3.2 G4·§5 I-6·§6 갱신. 루트 `TODO.md` 신설(사용자 지시). 코드 변경 없음. |
 | 2026-07-01 14:49 | Claude | G5 추가(사용자 제안): 워크스페이스 하베스터 — 상위 작업폴더 변경사항→키워드→별도 볼트 레포 지속 업데이트. G4를 임포터 프레임워크로 승격, 추출 코어 재사용. 사용자 결정: 하이브리드+인박스 리뷰(중복병합·신뢰도 자동승격 추가 제안). 마일스톤 `M-Harvest`(6 task) 추가, overview §3.2 G5·§5 I-7/I-8·§6, 불변식 갱신. 코드 변경 없음. |
 | 2026-07-03 16:25 | Claude | **첫 코드 작업**: M1 착수. M1-001 `DONE`(keyword-vault 루트 승격, 8노트). 스모크 테스트 통과(Python 3.12.7·pyyaml 6.0.1, build.py→노드8/엣지10, graph.html 293KB D3인라인 오프라인). M4-001 당겨옴 `DONE`(git init·초기커밋 c164bac, prototype/ gitignore). 다음 `M1-002` commit.py. |
-| 2026-07-06 10:11 | Claude | M-Import 착수: 계획서 [plan_M-Import](../plans/plan_M-Import_20260706_1011.md) 작성. **IMP-001 `DONE`** — `scripts/extract.py`(표준 html.parser, 의존성 0): parse_post/should_skip/topic_of/date_of. `test_extract.py` 7개 + 실데이터 3글(ml/mysql/svm) 파싱 확인(term·topic·created·정의 정상). 누적 **14 passed**. 관찰: term=제목전체(장황, 짧은키워드는 AI 몫). 다음 `IMP-002`(범주 매핑). |
 | 2026-07-03 16:44 | Claude | **M1 완료**(7/7). commit.py(G1 헬퍼: git없음 경고+건너뜀·명시경로 격리) + new.py/review.py `--commit/--no-commit`(기본 ON, 커밋은 부수효과 D-2) + Makefile(test·NOCOMMIT)/README. 검증: pytest **7 passed**, build 회귀 OK, H-3 5케이스(한글term·비저장소·no-commit·중복·review조기종료). 보고서 [report_20260703_1644.md](../reports/report_20260703_1644.md)(+easy). 알려진 이슈: 콘솔 cp949 mojibake·make 미설치(python 폴백). 폴백/하드코딩 없음. 다음 `M-Import`. |
+| 2026-07-06 10:11 | Claude | M-Import 착수: 계획서 [plan_M-Import](../plans/plan_M-Import_20260706_1011.md) 작성. **IMP-001 `DONE`** — `scripts/extract.py`(표준 html.parser, 의존성 0): parse_post/should_skip/topic_of/date_of. `test_extract.py` 7개 + 실데이터 3글(ml/mysql/svm) 파싱 확인(term·topic·created·정의 정상). 누적 **14 passed**. 관찰: term=제목전체(장황, 짧은키워드는 AI 몫). 다음 `IMP-002`(범주 매핑). |
+| 2026-08-05 | Claude | 사용자 요청으로 프로젝트 전체 분석·리뷰. 발견한 버그 2건 즉시 수정(`scripts/new.py`): term에 콜론(`": "`) 있으면 frontmatter가 YAML mapping으로 오인돼 파싱 실패하던 문제(IMP-003이 밟을 지뢰였음, DeonLv 글 제목이 이 형태) — `yaml.safe_dump` 기반으로 교체. `slug()`가 특수문자뿐인 term에서 빈 파일명을 만들던 문제 — `"untitled"` 폴백. 실제 임시 볼트 CLI 실행으로 검증(A-1), 회귀 7케이스 추가. pytest **21 passed**. IMP-XXX 태스크 ID에 안 묶인 사이드 픽스라 본 트래커엔 없고 [HISTORY.md](../../HISTORY.md) 2026-08-05에 상세 기록. |
+| 2026-08-06 | Claude | 코드 리뷰에서 지적된 파싱 중복 3벌(`build.py`/`review.py`/`stats.py`가 frontmatter 정규식·마감일 계산을 각자 구현) 통합 — `scripts/vault.py` 신설(`iter_note_paths`/`split_frontmatter`/`WIKILINK_RE`/`days_until_review`). 부수적으로 build.py의 항상-참 죽은 조건·미사용 import·render_3d 존재확인 누락도 정리. 순수 리팩터(동작 변화 없음), 실 vault 데이터로 build/stats/review 재실행해 M1 기준값(노드8/엣지10/연체8)과 동일함 확인. `tests/test_vault.py` 8케이스 추가, pytest **29 passed**. 상세: [HISTORY.md](../../HISTORY.md) 2026-08-06. **본 문서(§2/§5/§6) 정합성도 복구**: Milestone Map의 `M-Import`(→`DOING` 1/5)·`M4`(→`DOING` 1/4) 상태가 상세 테이블(IMP-001 DONE, M4-001 DONE)과 어긋나 있던 것, §5 Immediate M1 Checklist가 M1 완료 후에도 전부 미체크로 남아있던 것, 본 로그의 2026-07-06/07-03 16:44 두 행이 시간 역순으로 들어가 있던 것을 바로잡음(R0-2). |
