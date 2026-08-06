@@ -37,7 +37,8 @@
 - [x] **IMP-003**: 노트 생성기(frontmatter+provenance, idempotent, dedupe) — `notegen.py` 신규,
   실제 글 5개로 파이프라인 전체 검증(idempotent 재실행 확인). term 장황성은 계획대로 M-Import-AI로 미룸.
   **발견**: DeonLv 소스가 56→67글·`.blog/<topic>/` 폴더구조로 변경됨(IMP-004가 재귀 순회로 대응 필요) ✅
-- [ ] **IMP-004**: `import_deonlv.py` CLI + make + G1 커밋 + --dry-run (⚠ `.blog/**/*.html` 재귀 순회 필요)
+- [x] **IMP-004**: `import_deonlv.py` CLI + make + G1 커밋 + --dry-run — `.blog/**/*.html` 재귀 순회로
+  구현, 실제 글 5개로 격리된 임시 볼트에서 dry-run→실행→idempotent→overwrite→실제 git 커밋까지 전부 검증 ✅
 - [ ] **IMP-005**: 실 검증(실제 67글 기준) + 보고서 2종
 
 ## 예정 (Backlog)
@@ -54,7 +55,7 @@
 - [x] HTML 파서 (og:title/h1→term, description→정의, CH 헤딩→핵심) ✅
 - [x] 범주 태깅 (index 범주칩 + 파일명 주제) ✅
 - [x] 노트 생성 (notes/…/term.md + 링크) ✅
-- [ ] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인
+- [x] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인 ✅
 - [ ] 검증 + 보고서 2종 + 트래커/HISTORY
 
 ### M-Import-AI — 로컬 모델 보강 (옵션)

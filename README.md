@@ -37,9 +37,15 @@ keyword-vault/
 │   ├── new.py            # 키워드 노트 생성
 │   ├── build.py          # 단일 HTML 그래프 빌드 (D3 인라인)
 │   ├── review.py         # 복습 큐 (SM-2)
-│   └── stats.py          # 주/월/연 집계
+│   ├── stats.py          # 주/월/연 집계
+│   ├── commit.py         # G1 공용 git 커밋 헬퍼
+│   ├── vault.py          # 공용 파싱 헬퍼(frontmatter/slug/마감일) — 위 스크립트들이 공유
+│   ├── extract.py        # M-Import: DeonLv 글/index.html → 필드 추출 (의존성 0)
+│   ├── notegen.py        # M-Import: 추출된 필드 → 노트 파일 생성(idempotent+dedupe)
+│   └── import_deonlv.py  # M-Import CLI (extract+notegen 오케스트레이션)
 ├── vendor/d3.min.js      # D3 번들 (git 에 커밋 → 영속성 보장)
 ├── templates/keyword.md
+├── sources/              # 임포트 소스 체크아웃(clone 대상, .gitignore)
 └── dist/graph.html       # 빌드 산출물 (단일 파일, .gitignore)
 ```
 
@@ -77,6 +83,8 @@ make list       # 복습 마감 목록만
 make stats      # 주/월/연 추가량 + 복습 상태
 make test       # 단위 테스트 (commit.py 등)
 make save M="add(W26): ..."   # build + git commit (일괄 저장)
+make import SRC=sources/DeonLv          # DeonLv 노트 임포트 (아래 §임포터 참조)
+make import-fetch                        # DeonLv 소스 clone/pull (네트워크 필요)
 ```
 
 (make 없이) `python scripts/build.py` 처럼 직접 실행해도 된다.
@@ -110,6 +118,25 @@ make save M="add(W26): ..."   # build + git commit (일괄 저장)
 - 노드 색 = 태그(클러스터), 복습 상태는 클릭 시 배지로 표시
 - Three.js 기반(`vendor/3d-force-graph.min.js`)도 인라인 번들 → 인터넷 불필요
 
+## 임포터 (M-Import: DeonLv)
+
+외부 학습 블로그([roroblack/DeonLv](https://github.com/roroblack/DeonLv))의 글을 규칙 기반으로
+파싱해 노트를 생성한다. **모델 없이**(html.parser만, 의존성 0) — 로컬 AI 보강은 별도 M-Import-AI.
+
+```bash
+make import-fetch                         # sources/DeonLv 로 clone/pull (네트워크 필요)
+make import SRC=sources/DeonLv DRYRUN=1    # 미리보기 — 파일 안 씀
+make import SRC=sources/DeonLv             # 실제 생성 + 자동 커밋(import(deonlv): N notes)
+make import SRC=sources/DeonLv OVERWRITE=1 NOCOMMIT=1
+```
+
+- `--src` 아래를 재귀적으로 순회한다 — 소스 폴더 구조(현재는 `.blog/<topic>/*.html`)가 바뀌어도 그대로 동작.
+- 범주(회고/일자/실습/기타)는 소스 루트 `index.html`의 칩에서 가져온다. `index.html`에 없는 글은
+  범주 없이 주제 태그만 붙는다(임의로 기본 범주를 씌우지 않음).
+- **idempotent**: 이미 있는 노트는 기본적으로 건드리지 않는다(`OVERWRITE=1`이면 덮어씀).
+- **dedupe**: 서로 다른 두 term이 같은 파일명(slug)으로 겹치면 첫 글만 쓰고 나머지는 경고와 함께 건너뜀.
+- 소스는 읽기만 한다 — `sources/`는 `.gitignore`(볼트 저장소에 남의 콘텐츠를 넣지 않음).
+
 ## Git 커밋 컨벤션
 
 | prefix | 예 |
@@ -117,6 +144,7 @@ make save M="add(W26): ..."   # build + git commit (일괄 저장)
 | `add(Wnn):` | `add(W26): Attention, Transformer` |
 | `edit:` | `edit: Softmax 연결 추가` |
 | `review:` | `review: 5 cards` |
+| `import(deonlv):` | `import(deonlv): 5 notes` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/d3.min.js` 는 영속성을 위해 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.

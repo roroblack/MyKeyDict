@@ -8,3 +8,6 @@ __pycache__/
 
 # reference prototypes (has nested .git, keep out of vault repo)
 prototype/
+
+# M-Import: 임포트 소스 체크아웃(clone/pull 대상). 남의 저장소 콘텐츠를 볼트에 넣지 않는다(D-I1).
+sources/

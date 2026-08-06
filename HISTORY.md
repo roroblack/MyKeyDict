@@ -75,6 +75,34 @@
   전용 임포터라는 맥락상 정당한 기본값이지 폴백이 아님(§5.1 정의상 "정상 경로 실패 시 비상 경로"가 아님).
 - 다음: `IMP-004`(`import_deonlv.py` CLI — `.blog/**/*.html` **재귀 순회**로 설계해야 함, 위 구조 변화 참조).
 
+### IMP-004 완료: import_deonlv.py CLI (M-Import 프레임워크 코어 완성)
+- `scripts/import_deonlv.py` 신규 — extract.py(IMP-001/002)와 notegen.py(IMP-003)를 잇는 오케스트레이션.
+  `collect_posts(src)`가 `--src` 아래를 `rglob("*.html")`로 **재귀** 순회(IMP-003 완료 시점에 발견한
+  `.blog/<topic>/` 하위폴더 구조 변화에 대응, 폴더 깊이에 무관하게 동작), `should_skip`으로 `_base64`/
+  `.old`/`index.html` 제외, 루트 `index.html`로 `parse_index`→`category_of`/`tags_for`를 적용하고
+  provenance `url`을 `<repo_url>/blob/<branch>/<상대경로>` 형태로 조립한다.
+- `main()`: `--dry-run`(파일 안 쓰고 `notegen.plan_notes()` 요약만 출력) · `--overwrite` · `--no-commit` ·
+  `--repo-url`/`--branch`(기본값은 파라미터, extract.py의 `DEFAULT_YEAR`와 같은 성격 — 하드코딩 아님).
+  실제 생성 후 `commit.py`로 G1 자동 커밋(`import(deonlv): N notes`, 명시 경로만).
+- 부수 변경: `.gitignore`에 `sources/` 추가(D-I1 — 임포트 소스 체크아웃은 볼트에 안 넣음), `Makefile`에
+  `import`(SRC/DRYRUN/OVERWRITE/NOCOMMIT)·`import-fetch`(clone/pull) 타깃, README에 "임포터(M-Import:
+  DeonLv)" 절 + 폴더구조 트리 갱신(vault.py/extract.py/notegen.py/import_deonlv.py 반영, 그동안 M1
+  시점 트리로 stale했음).
+- **검증(A-1, H-1, H-3)**: `tests/test_import_deonlv.py` 8케이스(합성 소스트리 — 재귀순회·범주매핑·
+  url조립·index.html없음 경고·dry-run이 파일 안 씀·idempotent 재실행·`--src`없음/글없음 종료).
+  **실데이터 CLI 전체 실행**: 실제 DeonLv 글 5개를 격리된 임시 볼트(스크래치, 실 vault 미접촉)에 배치해
+  `python scripts/import_deonlv.py` 그대로 실행 — dry-run(파일 0개 생성 확인) → 실제 실행(5개 생성) →
+  재실행(idempotent, 재작성 0) → `--overwrite`(5개 재생성) → index.html 제거 후 실행(경고 출력 + 범주
+  없이 진행) → **진짜 git 저장소에서 실행해 `import(deonlv): 5 notes` 커밋이 실제로 생성됨을 `git log`로
+  확인** → `build.py` 실행해 노드5/엣지1 정상 빌드. 마지막에 실 리포지토리 `git status`로 `notes/`/`dist/`
+  미접촉 재확인(격리 검증 절차 자체도 검증).
+- pytest **58 passed**(50+8). 폴백/하드코딩: 없음. `DEFAULT_REPO_URL`/`DEFAULT_BRANCH`는 CLI 플래그로
+  바꿀 수 있는 파라미터 기본값이라 하드코딩이 아님(extract.py의 기존 관례와 동일 — §5.1 정의상 하드코딩은
+  "바꿀 수 없이 고정값을 박아 넣는 것").
+- **M-Import 프레임워크 코어(IMP-001~004) 완성.** 남은 건 `IMP-005`: 실제 저장소 전체(2026-08-06 기준
+  67글)로 검증하고 보고서 2종을 쓰는 마무리 작업뿐.
+- 다음: `IMP-005`(실 검증 + 보고서 2종 + 트래커 마감).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M-Import` 진행 — `IMP-001`·`IMP-002`·`IMP-003` `DONE`, 다음 `IMP-004` |
+| Active phase | `M-Import` 진행 — `IMP-001`~`IMP-004` `DONE`, 다음 `IMP-005`(마지막) |
 | Active plan | `docs/plans/plan_M-Import_20260706_1011.md` |
-| Next task | `IMP-004` — `import_deonlv.py` CLI + `make import` + G1 커밋 + `--dry-run`/`--overwrite` |
-| Current status | `DOING` (M-Import) — IMP-001·IMP-002·IMP-003 완료(50 tests) |
+| Next task | `IMP-005` — 실 검증(실제 67글 임포트) + 보고서 2종 + TODO/트래커/HISTORY 세트 갱신 |
+| Current status | `DOING` (M-Import) — IMP-001~IMP-004 완료(58 tests) |
 | Last updated | 2026-08-06 |
 
 ---
@@ -46,7 +46,7 @@ Update rules:
 | `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `DONE` | 7/7 |
 | `M2` | G2 주간 롤업(`_index.md`) | (plan_M2 예정) | `TODO` | 0/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
-| `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DOING` | 3/5 |
+| `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DOING` | 4/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
 | `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `DOING` | 1/4 |
@@ -126,7 +126,7 @@ Hard fences:
 | `IMP-001` | `DONE` | HTML 파서: `og:title`/`h1`→term, `meta description`/`og:description`→정의, `h2`(CH…)→핵심 | 2026-07-06. `extract.py`(html.parser, 의존성0): parse_post/should_skip/topic_of/date_of. 단위 7 + 실데이터 3글(ml/mysql/svm) 확인. **관찰**: term=제목전체(장황)→짧은핵심어는 M-Import-AI. h2에 'CH010511' 등 아티팩트(링크/AI용이라 보류) |
 | `IMP-002` | `DONE` | 범주 태깅: index.html 범주칩(일자/회고/실습/기타) + 파일명 주제(ml/mysql/dl…) → tags | 2026-08-06. `extract.py`에 `parse_index`/`category_of`/`tags_for` 추가(html.parser, 의존성0 유지). 마크업 근거: 실제 `raw.githubusercontent.com/roroblack/DeonLv/main/index.html` fetch로 확인(A-2) — `<li class="retro|day|prac|misc"><span class="tag">라벨</span><a href="파일.html">...</a></li>`. 단위 5(합성 픽스처 index.html) + **실데이터**: 실제 index.html 52개 전부 파싱 → 회고10·일자31·실습7·기타4, 사이트 자체 표기(`<span class="cnt">`)와 정확히 일치. `index.html`/`_base64` 변형은 매핑에 없음(예상대로) 확인. 첫 태그=범주(그래프 노드 색), 둘째=주제 |
 | `IMP-003` | `DONE` | 노트 생성: `notes/YYYY/Wnn/<term>.md` frontmatter + 정의 + 링크(같은 주제끼리 `[[]]`) | 2026-08-06. `scripts/notegen.py` 신규: `build_links`(topic 매칭)·`render_note`(yaml.safe_dump — new.py와 동일한 이유로 콜론 term 안전)·`note_path`(ISO 주차, `vault.week_path`+`vault.slug` 공유)·`plan_notes`/`write_notes`(idempotent+dedupe 분리). `slug`/`week_path`를 `vault.py`로 옮겨 new.py와 공유(안 그러면 같은 term이 다른 파일명으로 갈라질 위험). 단위 13 + **실데이터**: 실제 DeonLv 글 5개(topic 혼합, `.blog/ml`·`.blog/sql`·`.blog/python`)로 parse_index→parse_post→tags_for→write_notes→build.collect 전체 파이프라인 실행, 콜론 포함 term 정상 처리·idempotent 재실행 확인(재작성 0)·slug 충돌 skip+경고 확인(H-3). 기존 build/review/stats가 수정 없이 그대로 소비 |
-| `IMP-004` | `TODO` | `import_deonlv.py` CLI + `make import`; graph 태그 필터로 "범주별 표시" 확인 | 실제 build 후 graph.html에서 범주 필터 동작. **`.blog/**/*.html` 재귀 순회 필요**(위 소스 구조 갱신 참조), 폴더명이 아니라 여전히 `topic_of`(파일명 기반) 사용 — 폴더명과 어긋날 수 있음(예: day0514_static_crawling.html→topic_of="static", 실제 폴더="crawling")을 알고 진행 |
+| `IMP-004` | `DONE` | `import_deonlv.py` CLI + `make import`; graph 태그 필터로 "범주별 표시" 확인 | 2026-08-06. `scripts/import_deonlv.py` 신규: `collect_posts`(`--src` 재귀 `rglob("*.html")`, should_skip 필터, index.html→category_of/tags_for, url 조립) + `main`(`--dry-run`/`--overwrite`/`--no-commit`/`--repo-url`/`--branch`, G1 commit.py 재사용 — `import(deonlv): N notes`). `.gitignore`에 `sources/` 추가, `Makefile`에 `import`/`import-fetch` 타깃, README에 §임포터 절 추가. 단위 8(합성 소스트리: 재귀 순회·범주매핑·url조립·index.html 없음 경고·dry-run·idempotent 재실행·--src 없음/글 없음 종료) + **실데이터**: 실제 DeonLv 글 5개로 격리된 임시 볼트에서 CLI 전체 실행 — dry-run 확인 → 실제 생성(5개) → 재실행 idempotent(재작성 0) → `--overwrite` 재생성 → index.html 없는 소스 경고+범주없이 진행 → **실제 git 저장소에서 자동 커밋**(`import(deonlv): 5 notes` 커밋 생성 확인) → `build.py`로 노드5/엣지1 정상 빌드. 실 vault(`notes/`,`dist/`)는 미접촉(격리 검증). pytest **58 passed** |
 | `IMP-005` | `TODO` | 검증(H-1/H-3) + 보고서 2종 + TODO.md/트래커/HISTORY 세트 갱신 | 실제 67글 임포트 실행 결과 확인(2026-08-06 기준 카운트, 56은 stale) |
 
 ### M-Import-AI — Local Model Enrichment (옵션, Layer 1·2)  *(상세는 plan_M-Import-AI에서 확정)*
@@ -195,3 +195,4 @@ Hard fences:
 | 2026-08-06 | Claude | 코드 리뷰에서 지적된 파싱 중복 3벌(`build.py`/`review.py`/`stats.py`가 frontmatter 정규식·마감일 계산을 각자 구현) 통합 — `scripts/vault.py` 신설(`iter_note_paths`/`split_frontmatter`/`WIKILINK_RE`/`days_until_review`). 부수적으로 build.py의 항상-참 죽은 조건·미사용 import·render_3d 존재확인 누락도 정리. 순수 리팩터(동작 변화 없음), 실 vault 데이터로 build/stats/review 재실행해 M1 기준값(노드8/엣지10/연체8)과 동일함 확인. `tests/test_vault.py` 8케이스 추가, pytest **29 passed**. 상세: [HISTORY.md](../../HISTORY.md) 2026-08-06. **본 문서(§2/§5/§6) 정합성도 복구**: Milestone Map의 `M-Import`(→`DOING` 1/5)·`M4`(→`DOING` 1/4) 상태가 상세 테이블(IMP-001 DONE, M4-001 DONE)과 어긋나 있던 것, §5 Immediate M1 Checklist가 M1 완료 후에도 전부 미체크로 남아있던 것, 본 로그의 2026-07-06/07-03 16:44 두 행이 시간 역순으로 들어가 있던 것을 바로잡음(R0-2). |
 | 2026-08-06 (IMP-002) | Claude | **IMP-002 `DONE`**: index.html 범주칩 매핑. 마크업을 지어내지 않고 실제 `raw.githubusercontent.com/roroblack/DeonLv/main/index.html`을 fetch해 확인(A-2) — `<li class="retro\|day\|prac\|misc">` 구조. `extract.py`에 `parse_index`/`category_of`/`tags_for` 추가. 단위 5(합성 픽스처) + **실데이터**: 실제 index.html 52개 전체 파싱 → 회고10·일자31·실습7·기타4로 사이트 표기와 정확히 일치, `_base64`/`index.html` 자신은 매핑에 없음 확인(H-1). pytest **34 passed**. 원본 index.html은 커밋하지 않음(제3자 콘텐츠 — sources/ 정책과 동일하게 취급). 다음 `IMP-003`. |
 | 2026-08-06 (IMP-003) | Claude | **IMP-003 `DONE`**: 노트 생성기. `scripts/notegen.py` 신규(build_links/render_note/note_path/plan_notes/write_notes, idempotent+dedupe 분리). `slug`/`week_path`를 `vault.py`로 이동해 new.py와 공유(동일 term이 다른 파일명으로 갈라지는 것 방지). **실데이터 전체 파이프라인**: 실제 DeonLv 글 5개(topic 혼합, `.blog/ml`·`.blog/sql`·`.blog/python`에서 fetch) → parse_index→parse_post→tags_for→write_notes→build.collect 실행, 콜론 term 정상·idempotent 재실행(재작성 0)·slug충돌 skip+경고(H-3) 확인. **부수 발견(A-5, 트래커 M-Import 섹션 상단에 기록)**: DeonLv 소스가 2026-07-01 분석 이후 실제로 바뀜 — 글 56→67개, `.blog/<topic>/` 하위폴더 구조로 재편, 루트 index.html은 구구조(52개)에 머물러 15개 글이 범주칩 없음(설계상 None으로 정상 처리됨을 실증). IMP-004가 재귀 순회로 바꿔야 함. pytest **50 passed**(37+13). 다음 `IMP-004`. |
+| 2026-08-06 (IMP-004) | Claude | **IMP-004 `DONE`**: `scripts/import_deonlv.py` CLI. `--src` 재귀 `rglob("*.html")`(`.blog/<topic>/` 구조 대응) + index.html 범주매핑 + G1 `commit.py` 오케스트레이션(`import(deonlv): N notes`). `--dry-run`/`--overwrite`/`--no-commit`/`--repo-url`/`--branch`. `.gitignore`(sources/)·`Makefile`(import/import-fetch)·README(§임포터) 갱신. 단위 8(합성 소스트리) + **실데이터**: 실제 글 5개로 격리된 임시 볼트에서 dry-run→실행→idempotent 재실행(재작성 0)→overwrite→index.html 없음(경고+범주없이 진행)→**실제 git 저장소 자동커밋 생성 확인**→`build.py`(노드5/엣지1) 전체 파이프라인 실행. 실 vault(`notes/`/`dist/`) 미접촉(격리 검증, git status로 재확인). pytest **58 passed**(50+8). M-Import **4/5** — 마지막 `IMP-005`(실제 67글 임포트 검증 + 보고서 2종)만 남음. |

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+DeonLv 임포터 CLI — extract.py(IMP-001/002) + notegen.py(IMP-003)를 오케스트레이션한다.
+
+`--src`(로컬 DeonLv 체크아웃)를 재귀적으로 순회해 글을 찾고, 루트 `index.html`로 범주를
+매핑한 뒤, `notes/YYYY/Wnn/*.md`로 임포트한다. 네트워크 접근은 하지 않는다(D-I1, R0-5) —
+소스 확보(clone/pull)는 `make import-fetch`로 분리돼 있다.
+
+사용법:
+    python scripts/import_deonlv.py --src sources/DeonLv --dry-run   # 미리보기, 파일 안 씀
+    python scripts/import_deonlv.py --src sources/DeonLv             # 실제 생성 + 자동 커밋
+    python scripts/import_deonlv.py --src sources/DeonLv --overwrite --no-commit
+
+`--src` 아래를 재귀적으로 찾는다 — 소스가 평평한 디렉터리든(예전 구조) `.blog/<topic>/`
+하위폴더든(2026-08 기준 실제 구조, HISTORY 2026-08-06 참조) 상관없이 동작한다.
+"""
+import sys
+from pathlib import Path
+
+import extract as E
+import notegen as G
+import vault as V
+from commit import commit
+
+# 파라미터 기본값(하드코딩 아님, extract.py의 DEFAULT_YEAR 와 같은 성격) — CLI 플래그로 바꿀 수 있다.
+DEFAULT_REPO_URL = "https://github.com/roroblack/DeonLv"
+DEFAULT_BRANCH = "main"
+
+
+def arg(flag, default=""):
+    if flag in sys.argv:
+        i = sys.argv.index(flag)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+
+def _rel_posix(path, src):
+    return path.relative_to(src).as_posix()
+
+
+def collect_posts(src, *, repo_url=DEFAULT_REPO_URL, branch=DEFAULT_BRANCH, year=E.DEFAULT_YEAR):
+    """src 아래 *.html 을 재귀 순회해 post dict 목록을 만든다. 소스는 읽기만 한다.
+
+    반환: (posts, skipped) — skipped 는 [(rel_path, 사유)] (should_skip 필터·읽기 실패).
+    """
+    src = Path(src)
+    index_map = {}
+    index_path = src / "index.html"
+    if index_path.exists():
+        index_map = E.parse_index(index_path.read_text(encoding="utf-8"))
+    else:
+        print(f"[import] 경고: index.html 없음({index_path}) — 전부 범주 없이 임포트됨", file=sys.stderr)
+
+    posts, skipped = [], []
+    for p in sorted(src.rglob("*.html")):
+        rel = _rel_posix(p, src)
+        if E.should_skip(rel):
+            continue  # 중복 변형(_base64/.old)·index.html — 정상 필터, 경고 아님
+        try:
+            html = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError) as e:
+            skipped.append((rel, str(e)))
+            print(f"[import] 읽기 실패 — 건너뜀: {rel} ({e})", file=sys.stderr)
+            continue
+        parsed = E.parse_post(html, rel, year=year)
+        posts.append({
+            "term": parsed["term"],
+            "definition": parsed["definition"],
+            "topic": parsed["topic"],
+            "tags": E.tags_for(rel, index_map),
+            "created": parsed["created"],
+            "source": "deonlv",
+            "origin": parsed["origin"],
+            "url": f"{repo_url}/blob/{branch}/{rel}",
+        })
+    return posts, skipped
+
+
+def _print_plan(plan, posts):
+    no_category = sum(1 for p in posts if len(p["tags"]) < 2)
+    print(f"후보 글 {len(posts)}개 → 생성 {len(plan['to_write'])} / "
+          f"이미 있음(skip) {len(plan['skipped_exists'])} / slug충돌(skip) {len(plan['skipped_dup'])}")
+    if no_category:
+        print(f"  (범주 없음 — index.html 미등재, 주제 태그만 부여: {no_category}개, "
+              f"HISTORY 2026-08-06 IMP-003 참조)")
+    for path, _ in plan["to_write"][:20]:
+        print(f"  + {path.relative_to(V.ROOT)}")
+    if len(plan["to_write"]) > 20:
+        print(f"  ... 외 {len(plan['to_write']) - 20}개")
+    for term, s, first in plan["skipped_dup"]:
+        print(f"  ! slug충돌: '{term}' (slug={s!r}) — 이미 '{first}' 가 사용 중, 건너뜀")
+
+
+def main():
+    src = arg("--src")
+    if not src:
+        sys.exit('사용법: python scripts/import_deonlv.py --src <DeonLv 체크아웃 경로> [--dry-run] [--overwrite] [--no-commit]')
+    src_path = Path(src)
+    if not src_path.exists():
+        sys.exit(f"--src 경로 없음: {src_path}")
+
+    repo_url = arg("--repo-url", DEFAULT_REPO_URL)
+    branch = arg("--branch", DEFAULT_BRANCH)
+    dry_run = "--dry-run" in sys.argv
+    overwrite = "--overwrite" in sys.argv
+    do_commit = "--no-commit" not in sys.argv
+
+    posts, _skipped = collect_posts(src_path, repo_url=repo_url, branch=branch)
+    if not posts:
+        sys.exit(f"임포트할 글 없음: {src_path} 아래 *.html 을 못 찾았거나 전부 필터됨(_base64/.old/index.html).")
+
+    if dry_run:
+        plan = G.plan_notes(posts, notes_dir=G.NOTES, overwrite=overwrite)
+        print("[dry-run] 실제로 파일을 쓰지 않음.\n")
+        _print_plan(plan, posts)
+        return
+
+    written, plan = G.write_notes(posts, notes_dir=G.NOTES, overwrite=overwrite)
+    _print_plan(plan, posts)
+
+    if not written:
+        print("새로 생성된 노트 없음 — 커밋 건너뜀.")
+        return
+
+    rel_paths = [p.relative_to(V.ROOT) for p in written]
+    if commit(rel_paths, f"import(deonlv): {len(written)} notes", enabled=do_commit):
+        print(f"  커밋됨 ({len(written)}개 노트).")
+    print("\nbuild.py 재실행 권장 (python scripts/build.py).")
+
+
+if __name__ == "__main__":
+    main()
