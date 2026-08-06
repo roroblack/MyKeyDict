@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-08-06
+
+### `scripts/vault.py` 신설 — build/review/stats 파싱 중복 3벌 통합
+- 분석 시점에 발견하고 범위 밖으로 미뤄뒀던 항목 착수(2026-08-05 HISTORY 참조): `build.py`
+  `parse_note`, `review.py` `load`, `stats.py` `load_all` 세 곳이 frontmatter 정규식·`_`파일
+  skip 규칙·복습 마감일 계산을 각자 따로 구현하고 있었다(`days_until_review`/`due_in`/
+  `due_days` 세 벌 — 한 곳만 고치면 나머지가 조용히 어긋나는 구조).
+- `scripts/vault.py` 신설: `iter_note_paths()`(정렬+`_`skip), `split_frontmatter()`(frontmatter/
+  본문 분리, term 검증은 호출부 유지 — 스크립트마다 다른 skip 메시지를 살리기 위해), `WIKILINK_RE`,
+  `days_until_review(review, today=None)`(단일 소스). `review.py`의 `due_in`은 이를 감싸서
+  기존 계약(미설정/무효 → -9999)을 그대로 유지.
+- `build.py`/`review.py`/`stats.py` 세 곳을 vault.py 사용으로 교체. 부수적으로 발견한 죽은
+  코드도 같이 정리: `build.py`의 백링크 계산에 있던 항상-참 조건(`target not in [... backlinks[target]]`)
+  제거, `render_3d`에 vendor 파일 존재 확인 추가(`render`와 비대칭이었음), 미사용 `re`/`defaultdict`
+  import 제거, review.py의 미사용 `raw` 필드 제거(어디서도 안 읽힘).
+- **검증(A-1, H-1)**: `tests/test_vault.py` 신규(8케이스: skip/정렬/split/마감일 계산 3분기/위키링크).
+  전체 `pytest` **29 passed**(기존 21 + 신규 8). 실 vault 데이터로 `build.py`/`stats.py`/
+  `review.py --list` 실제 실행 — 노드8/엣지10/연체8, M1 스모크 테스트 기준값과 동일(회귀 없음 확인).
+- 폴백/하드코딩: 없음. 동작 변화 없음(순수 리팩터) — `term`검증 위치·에러 메시지·SM-2 로직 등은 그대로.
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

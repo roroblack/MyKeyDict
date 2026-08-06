@@ -10,7 +10,6 @@ notes/ 의 키워드 마크다운을 파싱해 단일 self-contained HTML(dist/g
 사용법:
     python scripts/build.py
 """
-import re
 import sys
 import json
 import datetime
@@ -21,30 +20,30 @@ try:
 except ImportError:
     sys.exit("PyYAML 필요: pip install pyyaml")
 
+import vault as V
+
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
 DIST = ROOT / "dist"
 VENDOR = ROOT / "vendor" / "d3.min.js"
 TODAY = datetime.date.today()
 
-FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
-WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
-
 
 def parse_note(path: Path):
     raw = path.read_text(encoding="utf-8")
-    m = FM_RE.match(raw)
-    if not m:
+    split = V.split_frontmatter(raw)
+    if split is None:
         print(f"  [skip] frontmatter 없음: {path.relative_to(ROOT)}")
         return None
-    meta = yaml.safe_load(m.group(1)) or {}
-    body = m.group(2).strip()
+    fm_str, body = split
+    meta = yaml.safe_load(fm_str) or {}
+    body = body.strip()
     if "term" not in meta:
         print(f"  [skip] term 없음: {path.relative_to(ROOT)}")
         return None
     parts = path.relative_to(NOTES).parts
     fm_links = [str(x) for x in (meta.get("links") or [])]
-    wiki_links = WIKILINK_RE.findall(body)
+    wiki_links = V.WIKILINK_RE.findall(body)
     return {
         "term": str(meta["term"]),
         "aliases": [str(a) for a in (meta.get("aliases") or [])],
@@ -59,22 +58,9 @@ def parse_note(path: Path):
     }
 
 
-def days_until_review(review):
-    last = review.get("last")
-    if not last:
-        return None
-    try:
-        last_d = datetime.date.fromisoformat(str(last))
-    except ValueError:
-        return None
-    return (last_d + datetime.timedelta(days=int(review.get("interval", 0))) - TODAY).days
-
-
 def collect():
     out = []
-    for p in sorted(NOTES.rglob("*.md")):
-        if p.name.startswith("_"):
-            continue
+    for p in V.iter_note_paths(NOTES):
         n = parse_note(p)
         if n:
             out.append(n)
@@ -100,16 +86,15 @@ def build_graph(notes):
                 continue
             if target == n["term"]:
                 continue
-            if target not in [b for b in backlinks[target]]:
-                if n["term"] not in backlinks[target]:
-                    backlinks[target].append(n["term"])
+            if n["term"] not in backlinks[target]:
+                backlinks[target].append(n["term"])
             a, b = sorted([n["term"], target])
             if (a, b) not in seen_edge:
                 seen_edge.add((a, b))
                 edges.append({"source": a, "target": b})
 
     for n in notes:
-        due = days_until_review(n["review"])
+        due = V.days_until_review(n["review"], today=TODAY)
         nodes.append({
             "id": n["term"],
             "tags": n["tags"],
@@ -152,7 +137,10 @@ def render_3d(nodes, edges):
     vd = ROOT / "vendor"
     parts = []
     for fn in ("three.min.js", "three-spritetext.min.js", "3d-force-graph.min.js"):
-        src = (vd / fn).read_text(encoding="utf-8")
+        fp = vd / fn
+        if not fp.exists():
+            sys.exit(f"3D 번들 없음: {fp}\n  vendor/{fn} 를 먼저 받아라.")
+        src = fp.read_text(encoding="utf-8")
         parts.append("<script>" + src + "</script>")
     bundle = "\n".join(parts)
     data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)

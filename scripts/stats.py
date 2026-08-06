@@ -7,10 +7,9 @@
     python scripts/stats.py            # 전체 요약
     python scripts/stats.py --year 2026
 """
-import re
 import sys
 import datetime
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 try:
@@ -18,21 +17,20 @@ try:
 except ImportError:
     sys.exit("PyYAML 필요: pip install pyyaml")
 
+import vault as V
+
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
 TODAY = datetime.date.today()
-FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
 def load_all():
     out = []
-    for p in sorted(NOTES.rglob("*.md")):
-        if p.name.startswith("_"):
+    for p in V.iter_note_paths(NOTES):
+        split = V.split_frontmatter(p.read_text(encoding="utf-8"))
+        if split is None:
             continue
-        m = FM_RE.match(p.read_text(encoding="utf-8"))
-        if not m:
-            continue
-        meta = yaml.safe_load(m.group(1)) or {}
+        meta = yaml.safe_load(split[0]) or {}
         if "term" not in meta:
             continue
         parts = p.relative_to(NOTES).parts
@@ -43,15 +41,7 @@ def load_all():
 
 
 def due_days(meta):
-    r = meta.get("review") or {}
-    last = r.get("last")
-    if not last:
-        return None
-    try:
-        d = datetime.date.fromisoformat(str(last))
-    except ValueError:
-        return None
-    return (d + datetime.timedelta(days=int(r.get("interval", 0))) - TODAY).days
+    return V.days_until_review(meta.get("review"), today=TODAY)
 
 
 def bar(n, scale=2):

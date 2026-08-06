@@ -13,7 +13,6 @@ SM-2 로 다음 복습일을 계산해 노트 frontmatter 에 다시 기록한�
 
 기본은 복습 기록 후 갱신된 노트를 한 번에 자동 커밋(G1, `review: N cards`).
 """
-import re
 import sys
 import datetime
 from pathlib import Path
@@ -23,33 +22,30 @@ try:
 except ImportError:
     sys.exit("PyYAML 필요: pip install pyyaml")
 
+import vault as V
+
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
 TODAY = datetime.date.today()
-FM_RE = re.compile(r"^(---\s*\n)(.*?)(\n---\s*\n)(.*)$", re.DOTALL)
 
 
 def load(path):
     raw = path.read_text(encoding="utf-8")
-    m = FM_RE.match(raw)
-    if not m:
+    split = V.split_frontmatter(raw)
+    if split is None:
         return None
-    meta = yaml.safe_load(m.group(2)) or {}
+    fm_str, body = split
+    meta = yaml.safe_load(fm_str) or {}
     if "term" not in meta:
         return None
-    return {"path": path, "meta": meta, "body": m.group(4), "raw": raw}
+    return {"path": path, "meta": meta, "body": body}
 
 
 def due_in(meta):
-    r = meta.get("review") or {}
-    last = r.get("last")
-    if not last:
-        return -9999  # 미설정은 즉시 마감
-    try:
-        last_d = datetime.date.fromisoformat(str(last))
-    except ValueError:
-        return -9999
-    return (last_d + datetime.timedelta(days=int(r.get("interval", 0))) - TODAY).days
+    """V.days_until_review 를 감싼다: 미설정/무효 날짜는 -9999(즉시 마감)로 —
+    review.py 는 정렬·마감 판정에 항상 정수가 필요해 None 을 그대로 쓸 수 없다."""
+    d = V.days_until_review(meta.get("review"), today=TODAY)
+    return -9999 if d is None else d
 
 
 def sm2(r, q):
@@ -85,9 +81,7 @@ def write_review(note, new_review):
 
 def collect():
     out = []
-    for p in sorted(NOTES.rglob("*.md")):
-        if p.name.startswith("_"):
-            continue
+    for p in V.iter_note_paths(NOTES):
         n = load(p)
         if n:
             out.append(n)

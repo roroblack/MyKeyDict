@@ -25,6 +25,8 @@
 - [x] **[코드] M1 완료**: commit.py + new/review 자동커밋 + Makefile/README. pytest 7 passed, H-3 5케이스, 보고서 2종 ✅
 - [x] **[코드]** `new.py` 버그 2건 수정 (YAML 인젝션 — term에 콜론 있으면 파싱 실패 / 빈 slug).
   IMP-003 착수 전 선결. 회귀 7케이스, 누적 21 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-05.
+- [x] **[코드]** `scripts/vault.py` 신설 — build/review/stats의 frontmatter 파싱·마감일 계산
+  중복 3벌 통합. 회귀 8케이스, 누적 29 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-06.
 
 ## 지금 할 일 (Now)
 
