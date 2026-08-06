@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-07-06 10:11
+> Last updated: 2026-08-05
 
 ---
 
@@ -23,6 +23,8 @@
 - [x] **[코드]** M1-001: keyword-vault 루트 승격(8노트) + 스모크 테스트(build.py 정상, graph.html 오프라인) ✅
 - [x] **[코드]** 루트 git init + 초기 커밋(c164bac), prototype/ gitignore (M4-001 당겨옴)
 - [x] **[코드] M1 완료**: commit.py + new/review 자동커밋 + Makefile/README. pytest 7 passed, H-3 5케이스, 보고서 2종 ✅
+- [x] **[코드]** `new.py` 버그 2건 수정 (YAML 인젝션 — term에 콜론 있으면 파싱 실패 / 빈 slug).
+  IMP-003 착수 전 선결. 회귀 7케이스, 누적 21 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-05.
 
 ## 지금 할 일 (Now)
 

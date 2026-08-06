@@ -5,6 +5,27 @@
 
 ---
 
+## 2026-08-05
+
+### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)
+- 전체 코드 리뷰(요청) 중 실제 실행으로 확인된 결함 2건:
+  1. **YAML 인젝션**: `new.py`가 frontmatter를 f-string으로 직접 조립(`term: {term}`)해서 term에
+     `": "`(콜론+공백)가 들어가면 `yaml.safe_load`가 mapping으로 오인해 `ScannerError`.
+     DeonLv 글 제목이 정확히 이 형태(`test_extract.py`의 실제 기대값 `"...분석: model.fit()..."`)라
+     M-Import(IMP-003)가 바로 이 함정에 부딪힐 참이었음.
+  2. **빈 slug**: `slug("***")` → `""` → 파일명이 `.md`.
+- **수정**: `scripts/new.py` — `build_content()` 신설, `review.py`의 `write_review()`와 동일하게
+  `yaml.safe_dump(meta, allow_unicode=True, sort_keys=False, default_flow_style=False)` 사용.
+  `slug()`는 빈 결과면 `"untitled"`로 폴백.
+- **검증(A-1, H-1)**: 격리된 임시 볼트(scratchpad, 실 vault 미접촉)에서 실제 CLI 실행 —
+  콜론 포함 term 생성 → `build.py` 정상 파싱(노드 1, 경고 없음, 이전엔 skip). `***` → `untitled.md` 생성 확인.
+  `tests/test_new.py` 신규(회귀 7케이스: slug 3 + YAML 라운드트립 3 + build.py 파싱 통합 1).
+  전체 `pytest tests/` **21 passed**(기존 14 + 신규 7).
+- 폴백/하드코딩: 없음. 부작용: 신규 생성 노트의 리스트 YAML 스타일이 flow(`[a, b]`)→block(`- a\n- b`)로
+  바뀜(review.py가 이미 재기록 시 쓰던 스타일과 통일 — build.py/review.py 파싱에는 영향 없음).
+- 범위 밖으로 남긴 것(분석 시점 별도 제안, 미착수): `build.py`/`review.py`/`stats.py`의 frontmatter
+  파싱 중복 3벌 통합(`vault.py`), `implementation_todo.md`의 Milestone Map ↔ 상세 테이블 불일치(R0-2).
+
 ## 2026-07-06
 
 ### 10:11 — M-Import 착수: 계획서 + IMP-001 추출 코어
