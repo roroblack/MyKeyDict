@@ -23,6 +23,17 @@ def test_should_skip_variants():
     assert E.should_skip(".blog/day0527_ml_intro.html") is False
 
 
+def test_should_skip_editor_backup_files():
+    """실제 DeonLv 저장소(IMP-005 검증)에서 발견된 에디터 자동 백업 파일 — 회귀(H-4).
+
+    필터 안 하면 term이 원본과 같아 notegen dedupe가 걸러주긴 하지만, 파일명이
+    'backup' < 'html'로 정렬돼 원본보다 먼저 처리되며 원본 대신 채택되는 역효과가 있었다.
+    """
+    assert E.should_skip(".blog/retro/retrospective_w4.backup_20260525_163146.html") is True
+    assert E.should_skip(".blog/retro/retrospective_w4.backup_20260525_1818.html") is True
+    assert E.should_skip(".blog/retro/retrospective_w4.html") is False
+
+
 # ── topic_of ─────────────────────────────────────────────────
 def test_topic_of():
     assert E.topic_of("day0527_ml_intro.html") == "ml"

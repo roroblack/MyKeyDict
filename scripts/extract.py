@@ -6,7 +6,7 @@ DeonLv 글(HTML) → 필드 추출 코어 (M-Import Layer 0, 규칙 기반).
 이 모듈은 M-Harvest(G5)도 재사용하는 **추출 코어**다.
 
 핵심 함수:
-- should_skip(filename): 중복/비글 파일(_base64, .old, index.html) 여부.
+- should_skip(filename): 중복/비글 파일(_base64, .old, .backup_<timestamp>, index.html) 여부.
 - topic_of(filename):    파일명에서 주제 토큰(ml, mysql, dl…) 추출.
 - date_of(filename, year): 파일명 dayMMDD → 날짜.
 - parse_post(html, filename, year): 글 1개 → {term, definition, topic, created, origin, headings}.
@@ -30,13 +30,22 @@ def _basename(filename):
 
 
 def should_skip(filename):
-    """중복 변형·비글 파일이면 True. canonical 글만 남긴다."""
+    """중복 변형·비글 파일이면 True. canonical 글만 남긴다.
+
+    `.backup_<timestamp>.html`(예: `retrospective_w4.backup_20260525_163146.html`)은
+    실제 DeonLv 저장소에서 발견된 에디터 자동 백업 파일 — IMP-005 실데이터 검증(67글) 중
+    발견(A-5). 필터하지 않으면 원본과 term이 동일해 노트 생성기의 slug dedupe(첫 글 유지)가
+    걸러주긴 하지만, 파일명 알파벳 정렬상 "backup" < "html"이라 **백업이 원본보다 먼저 와서
+    원본 대신 백업이 채택되는** 역효과가 있었다 — 여기서 원천 차단한다.
+    """
     base = _basename(filename).lower()
     if base == "index.html":
         return True
     if base.endswith("_base64.html"):
         return True
     if ".old." in base:
+        return True
+    if ".backup" in base:
         return True
     return False
 

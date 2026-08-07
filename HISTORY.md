@@ -103,6 +103,25 @@
   67글)로 검증하고 보고서 2종을 쓰는 마무리 작업뿐.
 - 다음: `IMP-005`(실 검증 + 보고서 2종 + 트래커 마감).
 
+### IMP-005 진행 중: 실제 67글 dry-run → should_skip 버그 발견·수정
+- 사용자 승인으로 실제 [roroblack/DeonLv](https://github.com/roroblack/DeonLv)를 `sources/DeonLv`에
+  clone(`sources/`는 `.gitignore`) 후 `python scripts/import_deonlv.py --src sources/DeonLv --dry-run`
+  실행(파일은 안 씀, notes/ 미접촉).
+- **1차 dry-run 결과**: 후보 67글 → 생성 65 / slug충돌(skip) **2**. H-3 원칙대로 충돌 원인을 실제로
+  파고듦: 세 파일이 전부 term `"0516-0519 회고: 카데이터 팀 '물로간다' 단위 프로젝트"`로 파싱됨 —
+  `.blog/retro/retrospective_w4.html`(원본)과 에디터가 남긴 자동 백업 `retrospective_w4.
+  backup_20260525_163146.html`·`retrospective_w4.backup_20260525_1818.html` 2개.
+- **버그 발견**: `should_skip()`이 `.backup_<timestamp>.html` 패턴을 몰라서 세 파일 다 "글"로 통과시켰다.
+  slug dedupe(첫 글 유지)가 안전망 역할을 하긴 했지만, `sorted(rglob(...))` 알파벳 정렬상 `"backup" <
+  "html"`이라 **백업 파일이 원본보다 먼저 처리되어 원본 대신 백업이 채택**되는 역효과가 있었다(A-5,
+  숨기지 않고 그대로 기록).
+- **수정**: `scripts/extract.py`의 `should_skip()`에 `".backup" in base` 조건 추가. 회귀 테스트
+  `test_should_skip_editor_backup_files`(발견된 실제 파일명 그대로 사용, 지어낸 케이스 아님) 추가.
+- **재검증(A-1)**: 같은 dry-run 재실행 → 후보 **65글**(2개 정상 필터), 생성 65 / **slug충돌 0** /
+  범주없음 13(기존 15에서 2 줄어듦 — 필터된 백업 2개가 애초에 index.html에도 없었던 것과 일치, 정합성
+  확인). pytest **59 passed**(58+1).
+- 아직 실제로 노트를 쓰지는 않았다(사용자 요청대로 dry-run까지만) — 다음은 사용자 확인 후 실제 임포트.
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)
