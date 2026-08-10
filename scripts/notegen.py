@@ -16,6 +16,8 @@ extract.py(IMP-001/002)가 이미 뽑아낸 글 dict들을 받아 `notes/YYYY/Wn
         "source": "deonlv",       # provenance
         "origin": str,            # provenance: 원본 파일명
         "url": str or None,       # provenance: 원본 URL (없으면 frontmatter에 안 씀)
+        "aliases": [str, ...],    # 옵션(M-Import-AI IMPAI-003) — 예: LLM이 term을 축약했을 때 원제목 보존
+        "ai_links": [str, ...],   # 옵션(M-Import-AI IMPAI-002) — topic 달라도 임베딩 유사도로 찾은 링크
     }
 
 핵심 계약(plan §5-6, H-7):
@@ -40,14 +42,26 @@ NOTES = V.NOTES
 
 
 def build_links(posts):
-    """topic 이 같은 다른 글들의 term 목록을 post 별로 계산한다.
+    """topic 이 같은 다른 글들의 term 목록 + (있으면) post["ai_links"] 를 합쳐 post 별로 계산한다.
 
-    "같은 주제 토큰을 가진 다른 글 → [[term]]"(plan §4). 헤딩 기반 개념 링크는 M-Import-AI로 미룸.
+    "같은 주제 토큰을 가진 다른 글 → [[term]]"(plan_M-Import §4). `ai_links`는 M-Import-AI Layer 1
+    (임베딩 유사도)이 topic 이 달라도 의미상 가까운 글을 찾아 채워주는 선택적 필드 — 없으면(기존
+    호출부는 전부 없음) 동작이 그대로다(하위호환).
     """
     by_topic = {}
     for p in posts:
         by_topic.setdefault(p["topic"], []).append(p["term"])
-    return {p["term"]: [t for t in by_topic[p["topic"]] if t != p["term"]] for p in posts}
+    result = {}
+    for p in posts:
+        same_topic = [t for t in by_topic[p["topic"]] if t != p["term"]]
+        ai_links = [t for t in (p.get("ai_links") or []) if t != p["term"]]
+        seen, merged = set(), []
+        for t in same_topic + ai_links:
+            if t not in seen:
+                seen.add(t)
+                merged.append(t)
+        result[p["term"]] = merged
+    return result
 
 
 def render_note(post, links):
@@ -58,7 +72,7 @@ def render_note(post, links):
     """
     meta = {
         "term": post["term"],
-        "aliases": [],
+        "aliases": list(post.get("aliases") or []),
         "created": post["created"],
         "tags": list(post.get("tags") or []),
         "links": list(links),

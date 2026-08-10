@@ -7,6 +7,8 @@ CLI 배선(--src 재귀 순회 → extract/notegen 오케스트레이션 → 커
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import import_deonlv as I  # noqa: E402
 import vault as V  # noqa: E402
@@ -123,3 +125,137 @@ def test_main_exits_when_no_posts_found(tmp_path, monkeypatch):
         assert False, "글이 하나도 없으면 종료돼야 함"
     except SystemExit:
         pass
+
+
+# ── M-Import-AI (IMPAI-001~003): apply_layer1_embed / apply_layer2_llm ──────
+# 실제 KURE-v1·x600 Ollama 는 이미 enrich.py 단에서 실데이터로 검증했다(H-1). 여기선 순수 로직
+# (임계값 비교·범주/링크 병합·term 축약·강제 no-commit)을 가짜 provider로 빠르고 결정적으로 잠근다.
+
+class _FakeEmbedProvider:
+    """embed()가 post 순서 그대로 미리 정한 벡터를 돌려주는 가짜 — 텍스트 내용은 무시."""
+
+    def __init__(self, matrix):
+        self._matrix = np.array(matrix, dtype=float)
+
+    def available(self):
+        return True
+
+    def embed(self, texts):
+        assert len(texts) == len(self._matrix)
+        return self._matrix
+
+
+class _UnavailableProvider:
+    def available(self):
+        return False
+
+
+class _FakeLLMProvider:
+    def __init__(self, mapping):
+        self._mapping = mapping  # 원제목 -> 축약 결과(없으면 .get()이 None)
+
+    def available(self):
+        return True
+
+    def shorten_term(self, title):
+        return self._mapping.get(title)
+
+
+def _epost(term, topic, category=None, definition=None):
+    return {
+        "term": term, "definition": definition or f"{term} 정의", "topic": topic,
+        "category": category, "tags": [category, topic] if category else [topic],
+        "created": "2026-05-27", "source": "deonlv", "origin": f"{term}.html", "url": None,
+    }
+
+
+def test_apply_layer1_embed_unavailable_leaves_posts_unchanged():
+    posts = [_epost("A", "ml")]
+    summary = I.apply_layer1_embed(posts, _UnavailableProvider())
+    assert summary["applied"] is False
+    assert posts[0]["category"] is None
+
+
+def test_apply_layer1_embed_infers_category_from_similar_categorized_post():
+    posts = [_epost("A", "ml", category="일자"), _epost("B", "ml")]  # B는 범주 없음(index.html 미등재)
+    provider = _FakeEmbedProvider([[1.0, 0.0], [0.99, 0.14]])  # 코사인 유사도 매우 높음(threshold=0.5 훌쩍 넘음)
+    summary = I.apply_layer1_embed(posts, provider)
+    assert summary["applied"] is True
+    assert summary["categorized"] == 1
+    assert posts[1]["category"] == "일자"
+    assert posts[1]["tags"] == ["일자", "ml"]
+
+
+def test_apply_layer1_embed_skips_category_inference_below_threshold():
+    posts = [_epost("A", "ml", category="일자"), _epost("B", "mysql")]
+    provider = _FakeEmbedProvider([[1.0, 0.0], [0.0, 1.0]])  # 유사도 0(수직) — threshold 아래
+    summary = I.apply_layer1_embed(posts, provider)
+    assert summary["categorized"] == 0
+    assert posts[1]["category"] is None
+
+
+def test_apply_layer1_embed_links_similar_posts_across_different_topics():
+    posts = [_epost("A", "ml", category="일자"), _epost("B", "mysql", category="일자")]
+    provider = _FakeEmbedProvider([[1.0, 0.0], [0.99, 0.14]])  # topic 다르지만 유사도 높음
+    summary = I.apply_layer1_embed(posts, provider)
+    assert summary["linked"] == 1
+    assert posts[0]["ai_links"] == ["B"]
+    assert posts[1]["ai_links"] == ["A"]
+
+
+def test_apply_layer1_embed_no_extra_link_when_same_topic_already():
+    posts = [_epost("A", "ml", category="일자"), _epost("B", "ml", category="일자")]
+    provider = _FakeEmbedProvider([[1.0, 0.0], [0.99, 0.14]])  # 유사하지만 이미 같은 topic
+    summary = I.apply_layer1_embed(posts, provider)
+    assert summary["linked"] == 0  # topic 링크가 이미 처리 — ai_links로 중복 안 만듦
+    assert "ai_links" not in posts[0]
+
+
+def test_apply_layer2_llm_unavailable_leaves_term_unchanged():
+    posts = [_epost("Original Long Title", "ml")]
+    summary = I.apply_layer2_llm(posts, _UnavailableProvider())
+    assert summary["applied"] is False
+    assert posts[0]["term"] == "Original Long Title"
+    assert "aliases" not in posts[0]
+
+
+def test_apply_layer2_llm_shortens_term_and_preserves_alias():
+    posts = [_epost("Original Long Title", "ml")]
+    provider = _FakeLLMProvider({"Original Long Title": "Short Title"})
+    summary = I.apply_layer2_llm(posts, provider)
+    assert summary["shortened"] == 1
+    assert posts[0]["term"] == "Short Title"
+    assert posts[0]["aliases"] == ["Original Long Title"]
+
+
+def test_apply_layer2_llm_keeps_term_when_llm_returns_none():
+    posts = [_epost("Original Long Title", "ml")]
+    provider = _FakeLLMProvider({})  # .get() -> None (호출 실패로 가정)
+    summary = I.apply_layer2_llm(posts, provider)
+    assert summary["shortened"] == 0
+    assert posts[0]["term"] == "Original Long Title"
+    assert "aliases" not in posts[0]
+
+
+def test_apply_layer2_llm_keeps_term_when_llm_echoes_same_text():
+    posts = [_epost("Short", "ml")]
+    provider = _FakeLLMProvider({"Short": "Short"})
+    summary = I.apply_layer2_llm(posts, provider)
+    assert summary["shortened"] == 0
+
+
+def test_main_enrich_llm_forces_no_commit_when_term_changed(tmp_path, monkeypatch, capsys):
+    """I-6: 생성 LLM이 실제로 뭔가 바꾸면 이번 실행은 자동 커밋을 강제로 끄고 경고를 남긴다."""
+    src = _make_src(tmp_path)
+    monkeypatch.setattr(V, "ROOT", tmp_path)
+    monkeypatch.setattr(G, "NOTES", tmp_path / "notes")
+    monkeypatch.setattr(I.EN, "LLMProvider", lambda: _FakeLLMProvider({
+        "파이썬 분석: model.fit()": "짧은 제목",
+    }))
+    monkeypatch.setattr(sys, "argv", ["prog", "--src", str(src), "--enrich", "llm"])
+    I.main()
+    err = capsys.readouterr().err
+    assert "자동 커밋을 끈다" in err
+    written = list((tmp_path / "notes").rglob("*.md"))
+    contents = " ".join(p.read_text(encoding="utf-8") for p in written)
+    assert "짧은 제목" in contents

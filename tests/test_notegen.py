@@ -47,6 +47,35 @@ def test_build_links_same_topic_only():
     assert links["C"] == []
 
 
+# ── build_links: ai_links(M-Import-AI IMPAI-002) 병합 ────────────
+def test_build_links_merges_ai_links_across_different_topics():
+    posts = [
+        _post("A", "ml", ai_links=["C"]),
+        _post("B", "ml"),
+        _post("C", "mysql"),
+    ]
+    links = G.build_links(posts)
+    assert set(links["A"]) == {"B", "C"}  # 같은 topic(B) + ai_links(C) 둘 다
+    # ai_links는 A만 선언했으므로 단방향 — C는 A를 링크하지 않는다(대칭화는 호출부 몫, 여기선 안 함).
+    assert links["C"] == []
+
+
+def test_build_links_ai_links_missing_is_backward_compatible():
+    """ai_links 필드 자체가 없는 기존 post dict(하위호환)도 그대로 동작해야 한다."""
+    posts = [_post("A", "ml"), _post("B", "mysql")]
+    assert "ai_links" not in posts[0]
+    links = G.build_links(posts)
+    assert links["A"] == []
+    assert links["B"] == []
+
+
+def test_build_links_ai_links_dedupes_against_same_topic():
+    """같은 글이 topic으로도 이미 링크됐는데 ai_links에도 또 있으면 중복 없이 한 번만."""
+    posts = [_post("A", "ml", ai_links=["B"]), _post("B", "ml")]
+    links = G.build_links(posts)
+    assert links["A"] == ["B"]
+
+
 # ── render_note: YAML 안전성 (new.py 회귀와 동일한 함정) ──────────
 def test_render_note_survives_colon_in_term():
     term = "파이썬 머신러닝 분석: model.fit() 한 줄"
@@ -72,6 +101,20 @@ def test_render_note_omits_url_when_absent():
     post = _post("A", "ml", url=None)
     meta, _ = _parse(G.render_note(post, []))
     assert "url" not in meta
+
+
+# ── render_note: aliases 전달(M-Import-AI IMPAI-003 — term 축약 시 원제목 보존) ──
+def test_render_note_passes_through_aliases():
+    post = _post("짧은term", "ml", aliases=["원래 길었던 제목 전체"])
+    meta, _ = _parse(G.render_note(post, []))
+    assert meta["aliases"] == ["원래 길었던 제목 전체"]
+
+
+def test_render_note_aliases_default_empty_when_absent():
+    post = _post("A", "ml")
+    assert "aliases" not in post
+    meta, _ = _parse(G.render_note(post, []))
+    assert meta["aliases"] == []
 
 
 def test_render_note_links_body_empty_case():
