@@ -251,13 +251,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;
     vertical-align:middle;}
   .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
+  .freq-toggle{float:right;margin-right:6px;background:none;border:1px solid var(--line);
+    color:var(--muted);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;
+    cursor:pointer;}
+  .freq-toggle:hover{border-color:var(--accent);color:var(--accent);}
+  .freq-overlay{position:fixed;inset:0;background:rgba(44,44,46,.45);display:none;
+    align-items:center;justify-content:center;z-index:50;}
+  .freq-overlay.show{display:flex;}
+  .freq-panel{background:var(--panel);border-radius:12px;width:min(640px,92vw);
+    max-height:82vh;overflow-y:auto;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .freq-panel h3{margin:0 0 10px;font-size:11px;color:var(--muted);font-family:var(--mono);
+    text-transform:uppercase;letter-spacing:.05em;}
+  .freq-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .freq-head b{font-size:15px;}
+  .freq-close{cursor:pointer;color:var(--muted);font-family:var(--mono);font-size:16px;
+    border:none;background:none;line-height:1;}
+  .freq-close:hover{color:var(--ink);}
+  .freq-periods{margin-bottom:16px;}
+  .cloud{line-height:2.1;margin-bottom:18px;min-height:32px;}
+  .cloud span{display:inline-block;margin:0 8px;cursor:pointer;color:var(--accent);
+    font-weight:600;transition:opacity .1s;vertical-align:middle;}
+  .cloud span:hover{opacity:.6;text-decoration:underline;}
+  .cloud .empty{font-size:12px;color:var(--muted);font-weight:400;}
 </style>
 </head>
 <body>
 <div id="app">
   <svg id="graph"></svg>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault <a href="graph-3d.html">3D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><a href="graph-3d.html">3D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -278,6 +300,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__ · 노드 크기 = 연결 수 · 단일 파일</div>
     </div>
   </aside>
+</div>
+<div class="freq-overlay" id="freqOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>빈도 시각화</b><button class="freq-close" id="freqClose">✕</button></div>
+    <div class="freq-periods" id="freqPeriods"></div>
+    <h3>태그</h3>
+    <div class="cloud" id="cloudTags"></div>
+    <h3>키워드 (연결 수 기준)</h3>
+    <div class="cloud" id="cloudTerms"></div>
+  </div>
 </div>
 <script>/*__D3__*/</script>
 <script>
@@ -322,11 +354,17 @@ document.getElementById("s-o").textContent=DATA.nodes.filter(n=>n.due!==null&&n.
 const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
 const tf=document.getElementById("tagfilters");
 let activeTags=new Set();
+const tagChipEls={};
+function toggleTag(t){
+  activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
+  if(tagChipEls[t]) tagChipEls[t].classList.toggle("on");
+  applyFilter();
+}
 tags.forEach(t=>{
   const c=document.createElement("span");c.className="chip";c.textContent=t;
-  c.onclick=()=>{activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
-    c.classList.toggle("on");applyFilter();};
+  c.onclick=()=>toggleTag(t);
   tf.appendChild(c);
+  tagChipEls[t]=c;
 });
 function applyFilter(){
   const q=document.getElementById("q").value.trim().toLowerCase();
@@ -389,6 +427,74 @@ function showDetail(d){
      <div class="md">${mdToHtml(d.body)}</div>
      <div class="backlinks"><div class="h">백링크 (나를 참조)</div>${bl}</div>`;
 }
+
+/* ── M3: 빈도 시각화(G3) — 외부 워드클라우드 라이브러리 없이 flex-wrap + font-size 로 구현.
+   기간별 집계는 브라우저에서 그때그때 계산한다(plan_M3 D-M3-1). 태그는 1차 태그(n.tag)만 센다
+   (D-M3-2 — 기존 사이드바 필터 칩과 같은 의미로 맞춤). 키워드 "빈도"는 degree(연결 수)를 대용으로
+   쓴다(D-M3-3 — 노드ID=term 유일이라 문자 그대로의 반복 횟수는 항상 1). */
+function periodsFromData(){
+  const years=new Set(), months=new Set(), weeks=new Set();
+  DATA.nodes.forEach(n=>{
+    if(n.year) years.add(n.year);
+    if(n.created && n.created.length>=7) months.add(n.created.slice(0,7));
+    if(n.year && n.week) weeks.add(n.year+"-"+n.week);
+  });
+  return [{key:"all",label:"전체"},
+    ...[...years].sort().map(y=>({key:"y:"+y,label:y})),
+    ...[...months].sort().map(m=>({key:"m:"+m,label:m})),
+    ...[...weeks].sort().map(w=>({key:"w:"+w,label:w}))];
+}
+function nodesForPeriod(key){
+  if(key==="all") return DATA.nodes;
+  const i=key.indexOf(":"), kind=key.slice(0,i), val=key.slice(i+1);
+  if(kind==="y") return DATA.nodes.filter(n=>n.year===val);
+  if(kind==="m") return DATA.nodes.filter(n=>n.created&&n.created.slice(0,7)===val);
+  if(kind==="w") return DATA.nodes.filter(n=>(n.year+"-"+n.week)===val);
+  return DATA.nodes;
+}
+function countBy(nodes,fn){
+  const m=new Map();
+  nodes.forEach(n=>{const k=fn(n);if(k==null||k==="")return;m.set(k,(m.get(k)||0)+1);});
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function sizePx(count,max){ return max?Math.round(12+Math.sqrt(count/max)*22):12; }
+function renderCloud(el,entries,onClick){
+  el.innerHTML="";
+  if(!entries.length){el.innerHTML='<span class="empty">데이터 없음</span>';return;}
+  const max=Math.max(...entries.map(e=>e[1]));
+  entries.forEach(([label,count])=>{
+    const s=document.createElement("span");
+    s.textContent=label;s.style.fontSize=sizePx(count,max)+"px";s.title=count+"회";
+    s.onclick=()=>{closeFreqPanel();onClick(label);};
+    el.appendChild(s);
+  });
+}
+let freqPeriod="all";
+function renderFreqPanel(){
+  const nodes=nodesForPeriod(freqPeriod);
+  renderCloud(document.getElementById("cloudTags"),countBy(nodes,n=>n.tag),toggleTag);
+  const kw=nodes.map(n=>[n.id,n.degree]).sort((a,b)=>b[1]-a[1]);
+  renderCloud(document.getElementById("cloudTerms"),kw,goNode);
+}
+function renderFreqPeriods(){
+  const box=document.getElementById("freqPeriods");
+  box.innerHTML="";
+  periodsFromData().forEach(p=>{
+    const c=document.createElement("span");
+    c.className="chip"+(p.key===freqPeriod?" on":"");
+    c.textContent=p.label;
+    c.onclick=()=>{freqPeriod=p.key;renderFreqPeriods();renderFreqPanel();};
+    box.appendChild(c);
+  });
+}
+function openFreqPanel(){renderFreqPeriods();renderFreqPanel();
+  document.getElementById("freqOverlay").classList.add("show");}
+function closeFreqPanel(){document.getElementById("freqOverlay").classList.remove("show");}
+document.getElementById("freqToggle").onclick=openFreqPanel;
+document.getElementById("freqClose").onclick=closeFreqPanel;
+document.getElementById("freqOverlay").addEventListener("click",e=>{
+  if(e.target.id==="freqOverlay")closeFreqPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFreqPanel();});
 </script>
 </body>
 </html>"""
@@ -452,13 +558,35 @@ HTML_3D = r"""<!DOCTYPE html>
   .legend{font-size:11px;color:var(--muted);line-height:1.9;font-family:var(--mono);margin-top:14px;}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
   .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
+  .freq-toggle{float:right;margin-right:6px;background:none;border:1px solid var(--line);
+    color:var(--muted);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;
+    cursor:pointer;}
+  .freq-toggle:hover{border-color:var(--accent);color:var(--accent);}
+  .freq-overlay{position:fixed;inset:0;background:rgba(44,44,46,.45);display:none;
+    align-items:center;justify-content:center;z-index:50;}
+  .freq-overlay.show{display:flex;}
+  .freq-panel{background:var(--panel);border-radius:12px;width:min(640px,92vw);
+    max-height:82vh;overflow-y:auto;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .freq-panel h3{margin:0 0 10px;font-size:11px;color:var(--muted);font-family:var(--mono);
+    text-transform:uppercase;letter-spacing:.05em;}
+  .freq-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .freq-head b{font-size:15px;}
+  .freq-close{cursor:pointer;color:var(--muted);font-family:var(--mono);font-size:16px;
+    border:none;background:none;line-height:1;}
+  .freq-close:hover{color:var(--ink);}
+  .freq-periods{margin-bottom:16px;}
+  .cloud{line-height:2.1;margin-bottom:18px;min-height:32px;}
+  .cloud span{display:inline-block;margin:0 8px;cursor:pointer;color:var(--accent);
+    font-weight:600;transition:opacity .1s;vertical-align:middle;}
+  .cloud span:hover{opacity:.6;text-decoration:underline;}
+  .cloud .empty{font-size:12px;color:var(--muted);font-weight:400;}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="graph"></div>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault · 3D <a href="graph.html">2D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><a href="graph.html">2D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -482,6 +610,16 @@ HTML_3D = r"""<!DOCTYPE html>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__</div>
     </div>
   </aside>
+</div>
+<div class="freq-overlay" id="freqOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>빈도 시각화</b><button class="freq-close" id="freqClose">✕</button></div>
+    <div class="freq-periods" id="freqPeriods"></div>
+    <h3>태그</h3>
+    <div class="cloud" id="cloudTags"></div>
+    <h3>키워드 (연결 수 기준)</h3>
+    <div class="cloud" id="cloudTerms"></div>
+  </div>
 </div>
 __FG3D_SCRIPT__
 <script>
@@ -535,11 +673,17 @@ document.getElementById("q").addEventListener("input", applyFilter);
 
 const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
 const tf=document.getElementById("tagfilters");
+const tagChipEls={};
+function toggleTag(t){
+  activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
+  if(tagChipEls[t]) tagChipEls[t].classList.toggle("on");
+  applyFilter();
+}
 tags.forEach(t=>{
   const c=document.createElement("span");c.className="chip";c.textContent=t;
-  c.onclick=()=>{activeTags.has(t)?activeTags.delete(t):activeTags.add(t);
-    c.classList.toggle("on");applyFilter();};
+  c.onclick=()=>toggleTag(t);
   tf.appendChild(c);
+  tagChipEls[t]=c;
 });
 
 function focusNode(node){
@@ -585,6 +729,71 @@ function showDetail(d){
      <div class="backlinks"><div class="h">백링크 (나를 참조)</div>${bl}</div>`;
 }
 window.addEventListener("resize", ()=>{ Graph.width(elem.clientWidth).height(elem.clientHeight); });
+
+/* ── M3: 빈도 시각화(G3) — 2D 템플릿과 동일 로직(plan_M3 D-M3-1~3 참조). */
+function periodsFromData(){
+  const years=new Set(), months=new Set(), weeks=new Set();
+  DATA.nodes.forEach(n=>{
+    if(n.year) years.add(n.year);
+    if(n.created && n.created.length>=7) months.add(n.created.slice(0,7));
+    if(n.year && n.week) weeks.add(n.year+"-"+n.week);
+  });
+  return [{key:"all",label:"전체"},
+    ...[...years].sort().map(y=>({key:"y:"+y,label:y})),
+    ...[...months].sort().map(m=>({key:"m:"+m,label:m})),
+    ...[...weeks].sort().map(w=>({key:"w:"+w,label:w}))];
+}
+function nodesForPeriod(key){
+  if(key==="all") return DATA.nodes;
+  const i=key.indexOf(":"), kind=key.slice(0,i), val=key.slice(i+1);
+  if(kind==="y") return DATA.nodes.filter(n=>n.year===val);
+  if(kind==="m") return DATA.nodes.filter(n=>n.created&&n.created.slice(0,7)===val);
+  if(kind==="w") return DATA.nodes.filter(n=>(n.year+"-"+n.week)===val);
+  return DATA.nodes;
+}
+function countBy(nodes,fn){
+  const m=new Map();
+  nodes.forEach(n=>{const k=fn(n);if(k==null||k==="")return;m.set(k,(m.get(k)||0)+1);});
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function sizePx(count,max){ return max?Math.round(12+Math.sqrt(count/max)*22):12; }
+function renderCloud(el,entries,onClick){
+  el.innerHTML="";
+  if(!entries.length){el.innerHTML='<span class="empty">데이터 없음</span>';return;}
+  const max=Math.max(...entries.map(e=>e[1]));
+  entries.forEach(([label,count])=>{
+    const s=document.createElement("span");
+    s.textContent=label;s.style.fontSize=sizePx(count,max)+"px";s.title=count+"회";
+    s.onclick=()=>{closeFreqPanel();onClick(label);};
+    el.appendChild(s);
+  });
+}
+let freqPeriod="all";
+function renderFreqPanel(){
+  const nodes=nodesForPeriod(freqPeriod);
+  renderCloud(document.getElementById("cloudTags"),countBy(nodes,n=>n.tag),toggleTag);
+  const kw=nodes.map(n=>[n.id,n.degree]).sort((a,b)=>b[1]-a[1]);
+  renderCloud(document.getElementById("cloudTerms"),kw,goNode);
+}
+function renderFreqPeriods(){
+  const box=document.getElementById("freqPeriods");
+  box.innerHTML="";
+  periodsFromData().forEach(p=>{
+    const c=document.createElement("span");
+    c.className="chip"+(p.key===freqPeriod?" on":"");
+    c.textContent=p.label;
+    c.onclick=()=>{freqPeriod=p.key;renderFreqPeriods();renderFreqPanel();};
+    box.appendChild(c);
+  });
+}
+function openFreqPanel(){renderFreqPeriods();renderFreqPanel();
+  document.getElementById("freqOverlay").classList.add("show");}
+function closeFreqPanel(){document.getElementById("freqOverlay").classList.remove("show");}
+document.getElementById("freqToggle").onclick=openFreqPanel;
+document.getElementById("freqClose").onclick=closeFreqPanel;
+document.getElementById("freqOverlay").addEventListener("click",e=>{
+  if(e.target.id==="freqOverlay")closeFreqPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFreqPanel();});
 </script>
 </body>
 </html>"""

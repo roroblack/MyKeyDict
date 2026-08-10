@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | **`M2` `DONE`**(4/4) — 다음 마일스톤 미정(M3/M-Import-AI/M-Harvest 후보) |
-| Active plan | `docs/plans/plan_M2_20260810_1514.md` (완료) |
+| Active phase | **`M3` `DONE`**(4/4) — 다음 마일스톤 미정(M-Import-AI/M-Harvest 후보) |
+| Active plan | `docs/plans/plan_M3_20260810_1632.md` (완료) |
 | Next task | 없음 — 다음 마일스톤 선택 대기 |
-| Current status | `DONE` (M2) — pytest 69 tests, 실 vault 10주차 롤업 생성 완료 |
+| Current status | `DONE` (M3) — 2D 완전 검증, 3D는 문법+코드동일성 검증(프리뷰 환경 한계로 실행 미확인) |
 | Last updated | 2026-08-10 |
 
 ---
@@ -45,7 +45,7 @@ Update rules:
 | `M0` | 거버넌스 + 통합 설계 | `integration_overview.md` | `DONE` | 4/4 |
 | `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `DONE` | 7/7 |
 | `M2` | G2 주간 롤업(`_index.md`) | `plan_M2_20260810_1514.md` | `DONE` | 4/4 |
-| `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
+| `M3` | G3 빈도 시각화/워드클라우드 | `plan_M3_20260810_1632.md` | `DONE` | 4/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
@@ -107,10 +107,10 @@ Hard fences:
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `M3-001` | `TODO` | 태그·키워드 빈도 집계 | build 데이터에 빈도 포함 |
-| `M3-002` | `TODO` | `build.py` 인라인 빈도/워드클라우드 패널 | 외부 도구 0, 오프라인 동작(I-3) |
-| `M3-003` | `TODO` | 기간 필터(주/월/연) 연동 | 그래프 UI와 통합 |
-| `M3-004` | `TODO` | 검증 + 보고서 2종 + 트래커/HISTORY | graph.html 실제 열어 확인 |
+| `M3-001` | `DONE` | 태그·키워드 빈도 집계 | 2026-08-10. 클라이언트 JS가 이미 있는 노드 필드(`tag`/`year`/`week`/`created`/`degree`)에서 그때그때 집계(D-M3-1) — Python `DATA`에 새 필드 추가 안 함(기간별 슬라이싱이 상호작용적이라 서버 사전계산은 불필요·중복). 태그=1차 태그만(D-M3-2, 기존 필터 칩과 정합), 키워드="빈도" 대용으로 degree 사용(D-M3-3, term 유일이라 문자 그대로의 반복은 항상 1) |
+| `M3-002` | `DONE` | `build.py` 인라인 빈도/워드클라우드 패널 | HTML_TEMPLATE(2D)·HTML_3D 양쪽에 오버레이 패널(CSS+HTML+JS) 추가. 외부 라이브러리 0 — flex-wrap+font-size로 구현(D-M3-4). 기존 태그필터 chip 생성 루프를 `toggleTag()`로 리팩터해 클라우드 클릭과 사이드바 칩이 상태 공유 |
+| `M3-003` | `DONE` | 기간 필터(주/월/연) 연동 | `periodsFromData()`가 실 데이터에서 연/월/주 칩을 동적 생성(전체+1년+4개월+10주=16개, 실 vault로 확인). 칩 클릭 시 두 클라우드 모두 재렌더 |
+| `M3-004` | `DONE` | 검증 + 보고서 2종 + 트래커/HISTORY | 실 vault(73노트)로 재빌드, 노드/엣지 수 회귀 없음(73/141). **2D는 브라우저 JS 실행으로 완전 검증**(패널 열기/기간전환/태그클릭→사이드바 동기화/키워드클릭→포커스/닫기 3가지 방법 전부, 콘솔 에러 0). **3D는 부분 검증**: 이 프리뷰 환경에서 벤더 Three.js 번들 자체가 로드 실패(`ForceGraph3D is not defined`, M3 변경과 무관한 벤더코드 133번째 줄에서 발생)해 실행 컨텍스트가 막힘 — 대신 Node `--check`로 문법 검증 통과 + 2D와 로직 완전 동일(코드 동일성)로 대체 확인. 실제 데스크톱 브라우저에서 3D 재확인은 미완(A-4, TODO.md에 기록) |
 
 ### M-Import — DeonLv Importer (규칙 기반, Layer 0)  *(상세는 plan_M-Import에서 확정)*
 
@@ -201,3 +201,4 @@ Hard fences:
 | 2026-08-06 (IMP-004) | Claude | **IMP-004 `DONE`**: `scripts/import_deonlv.py` CLI. `--src` 재귀 `rglob("*.html")`(`.blog/<topic>/` 구조 대응) + index.html 범주매핑 + G1 `commit.py` 오케스트레이션(`import(deonlv): N notes`). `--dry-run`/`--overwrite`/`--no-commit`/`--repo-url`/`--branch`. `.gitignore`(sources/)·`Makefile`(import/import-fetch)·README(§임포터) 갱신. 단위 8(합성 소스트리) + **실데이터**: 실제 글 5개로 격리된 임시 볼트에서 dry-run→실행→idempotent 재실행(재작성 0)→overwrite→index.html 없음(경고+범주없이 진행)→**실제 git 저장소 자동커밋 생성 확인**→`build.py`(노드5/엣지1) 전체 파이프라인 실행. 실 vault(`notes/`/`dist/`) 미접촉(격리 검증, git status로 재확인). pytest **58 passed**(50+8). M-Import **4/5** — 마지막 `IMP-005`(실제 67글 임포트 검증 + 보고서 2종)만 남음. |
 | 2026-08-10 (IMP-005) | Claude | **IMP-005 `DONE` — M-Import 마일스톤 전체 `DONE`(5/5)**. 사용자 승인 후 실제 저장소로 최종 검증: `sources/DeonLv` clone → `--dry-run`(67후보, slug충돌 2) → 원인 조사(H-3)에서 **실버그 발견**: `retrospective_w4.html`의 에디터 자동 백업 2개(`.backup_<timestamp>.html`)를 `should_skip()`이 몰라서 통과시켰고, 알파벳 정렬상 백업이 원본보다 먼저 처리돼 **원본 대신 백업이 채택**되는 역효과가 있었음 — `should_skip()`에 필터 추가 + 회귀 테스트로 즉시 수정(커밋 `3278a05`), 재검증(65후보, 충돌0). 사용자 승인 후 **실제 임포트 실행**: 65개 노트 생성, `import(deonlv): 65 notes` 커밋(`58e1790`, 정확히 65개 파일·1976줄 추가·기존 8노트 diff 0 확인). `build.py` 재실행 → 노드73(8+65)/엣지141/깨진링크0/고립34(topic_of 파일명 휴리스틱 한계, 기존에 알려진 사항). **브라우저로 `dist/graph.html` 실제 오픈**해 DOM에서 73개 타이틀 전체·통계 일치 확인(A-1). SVG viewBox 콘솔 에러 1건 관찰 — 프리뷰 환경의 `window.innerWidth=0`(정적 스냅샷 렌더링) 한계로 추정, 실사용자 브라우저에서 재현되는지는 **미확인**(A-4, 단정하지 않음) → `TODO.md`에 후속 확인 항목으로 남김. pytest **59 passed**(58+1). 보고서 2종: [report_20260810_1506.md](../reports/report_20260810_1506.md)(+easy). 폴백/하드코딩: 없음. **M-Import 완료** — 다음 마일스톤(M2/M3/M-Import-AI/M-Harvest)은 사용자 선택 대기. |
 | 2026-08-10 (M2) | Claude | **M2 `DONE`(4/4)**: 주간 롤업(G2). 사용자 지시로 착수, [plan_M2](../plans/plan_M2_20260810_1514.md) 작성. `scripts/stats.py`에 `group_by_week`/`render_rollup`/`write_rollups` 추가 + `--rollup`/`--no-commit` 플래그, 기존 main()의 복습-상태 분류 중복 로직을 `_review_buckets()`로 통합. `_index.md`는 파생 산출물이지만(I-1) `dist/`와 달리 git에 커밋(GitHub/Obsidian에서 바로 훑어보는 목적) + 매번 덮어씀(idempotent-skip 아님, 사용자가 안 만지는 파일). **단위 테스트 작성 중 실버그 발견**: `write_rollups()`가 부모 디렉터리 생성 없이 바로 씀 → 신규 주차에서 `FileNotFoundError`(기존 real vault엔 주차 폴더가 이미 있어서 안 드러났던 문제) — `mkdir(parents=True, exist_ok=True)` 추가로 즉시 수정. `tests/test_stats.py` 10케이스. **실데이터**: 실 vault(10주차·73노트) 전체에 `--rollup` 실행 → 각 `_index.md`의 "이번 주 추가" 합계가 콘솔 `stats.py` 전체 73과 정확히 일치(주차별도 전부 일치), `build.py` 재실행해 `_index.md`가 그래프에 안 끼어듦(노드73/엣지141 불변) 확인. pytest **69 passed**(59+10). Makefile `rollup` 타깃 + README §주간 롤업 절 추가. 폴백/하드코딩: 없음. 보고서 2종: [report_20260810_1520.md](../reports/report_20260810_1520.md)(+easy). |
+| 2026-08-10 (M3) | Claude | **M3 `DONE`(4/4)**: 빈도 시각화(G3). 사용자 지시로 착수, [plan_M3](../plans/plan_M3_20260810_1632.md) 작성. `build.py`의 HTML_TEMPLATE(2D)·HTML_3D 양쪽에 "빈도" 토글 → 오버레이 패널(기간 칩 + 태그/키워드 워드클라우드) 추가. 외부 워드클라우드 라이브러리 없이 flex-wrap+font-size로 구현(의존성 0 유지). 빈도는 클라이언트 JS가 기존 노드 필드에서 그때그때 집계(D-M3-1), 태그는 1차 태그만(D-M3-2, 기존 필터 칩과 정합 유지), 키워드 "빈도"는 degree를 대용으로 사용(D-M3-3, term 유일이라 문자 그대로의 반복 횟수는 항상 1이라는 구조적 이유 명시). 기존 태그칩 생성 루프를 `toggleTag()`로 리팩터해 클라우드 클릭과 사이드바 칩 상태를 공유. **검증**: 실 vault(73노트)로 재빌드해 회귀 없음(73/141). **2D는 브라우저 JS 실행으로 완전 검증**(패널 열기·기간 16개 칩 동적 생성·기간전환 시 클라우드 갱신·태그 클릭→activeTags+사이드바 칩 동기화+오버레이 닫힘·키워드 클릭→goNode 포커스+상세 패널 갱신·닫기 버튼/배경클릭, 콘솔 에러 0 — 기존에 있던 무관한 viewBox 경고 1건만 재확인). **3D는 부분 검증**: 이 프리뷰 도구에서 벤더 Three.js 번들이 아예 로드 실패(`ForceGraph3D is not defined`, 내가 안 건드린 벤더코드 133번째 줄에서 발생 — M3 이전 커밋으로도 재현 시도했으나 브라우저 도구 자체가 타임아웃돼 직접 대조는 못 함)해 실행 컨텍스트가 막힘 — Node `--check` 문법 검증 통과 + 2D와 완전히 동일한 로직(코드 동일성)으로 대체 확인, 실제 데스크톱 브라우저 재확인은 미완(A-4, TODO.md에 후속 항목). pytest 69 tests 그대로(순수 프론트엔드 변경이라 새 테스트 없음, 회귀 없음 재확인). 폴백/하드코딩: 없음. 보고서 2종: [report_20260810_1654.md](../reports/report_20260810_1654.md)(+easy). |
