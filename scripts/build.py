@@ -132,6 +132,30 @@ def render(nodes, edges):
     return out
 
 
+# vendor/three.min.js 는 THREE 코어만 담고 THREE.Timer(examples/jsm/misc/Timer.js 애드온)가 없다.
+# 3d-force-graph.min.js(1.80.0)는 `window.THREE`가 있으면 무조건 그걸 쓰고 없을 때만 자체 내장
+# THREE로 대체하는데(코드: `Ak=window.THREE?window.THREE:{...내장 사본...}`), window.THREE가
+# "있지만 불완전"한 이 조합에선 감지 로직이 속아 없는 Timer를 그대로 쓰려다 죽는다
+# ("Ak.Timer is not a constructor" — 2026-08-10 실사용자 보고로 발견, M1부터 있던 벤더 조합 버그).
+# 아래 계약(생성자 인자 없음, update()가 this를 반환해 .getDelta()로 체이닝)은 추측이 아니라
+# vendor/3d-force-graph.min.js 의 실제 호출부(`new Ak.Timer`, `this.timer.update().getDelta()`)에서
+# 그대로 추출했다(A-2 — API를 지어내지 않는다).
+THREE_TIMER_POLYFILL = """
+if (window.THREE && !window.THREE.Timer) {
+  window.THREE.Timer = class Timer {
+    constructor(){ this._prev = performance.now(); this._delta = 0; }
+    update(){
+      const now = performance.now();
+      this._delta = (now - this._prev) / 1000;
+      this._prev = now;
+      return this;
+    }
+    getDelta(){ return this._delta; }
+  };
+}
+"""
+
+
 def render_3d(nodes, edges):
     DIST.mkdir(exist_ok=True)
     vd = ROOT / "vendor"
@@ -142,6 +166,8 @@ def render_3d(nodes, edges):
             sys.exit(f"3D 번들 없음: {fp}\n  vendor/{fn} 를 먼저 받아라.")
         src = fp.read_text(encoding="utf-8")
         parts.append("<script>" + src + "</script>")
+        if fn == "three.min.js":
+            parts.append("<script>" + THREE_TIMER_POLYFILL + "</script>")
     bundle = "\n".join(parts)
     data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
     html = (HTML_3D

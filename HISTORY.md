@@ -193,6 +193,43 @@
 - **M3 완료(4/4).** 이걸로 통합 설계서(integration_overview.md)의 원래 마일스톤 큐(M0→M1→M2→M3)를
   전부 마쳤다. 다음 마일스톤은 사용자 선택 대기(M-Import-AI/M-Harvest/M4 마무리).
 
+### 실버그 수정: 3D 그래프가 M1부터 아예 렌더링된 적 없었을 가능성 — THREE.Timer 벤더 조합 버그
+- 사용자가 실제 브라우저에서 `dist/graph-3d.html`을 열었더니 "안 나온다"고 보고. M3 보고서에 "3D는
+  프리뷰 환경 한계로 미확인"이라고 남긴 게 실은 **진짜 버그를 놓친 것**이었을 가능성이 제기됨 —
+  즉시 재조사.
+- **근본 원인 확인(A-2, 지어내지 않고 실제 벤더 파일을 읽어서 확인)**: `vendor/three.min.js`는
+  THREE **코어만** 담고 있고 `THREE.Timer`(원래 `examples/jsm/misc/Timer.js` 애드온, 코어에 없음 —
+  `grep -c Timer vendor/three.min.js` = 0으로 실증)는 없다. `vendor/3d-force-graph.min.js`(1.80.0)는
+  내부에 `Ak=window.THREE?window.THREE:{...자체 내장 THREE 사본...}` 형태로 "외부 THREE가 있으면
+  무조건 그걸 쓰고, 없을 때만 자체 내장 사본으로 대체"하는 로직을 갖고 있는데, 이 프로젝트처럼
+  "외부 THREE가 있긴 하지만 불완전"한 조합에서는 그 감지 로직이 속아서 없는 `Timer`를 그대로
+  쓰려다 `new Ak.Timer`에서 `TypeError: Ak.Timer is not a constructor`로 죽는다 — 이후
+  `ForceGraph3D` 정의 자체가 실패해 3D 그래프 전체가 안 뜬다.
+- **범위**: `vendor/*.js`는 2026-07-03(M1)에 커밋된 뒤 한 번도 바뀌지 않았다. M1 HISTORY를 다시
+  보니 3D는 "graph-3d.html **생성**" 만 확인됐고 실제로 **열어서 확인**했다는 기록은 없다(2D만
+  "D3 인라인 확인"으로 명시) — 이 버그가 **M1 때부터 지금까지 한 번도 실제로 렌더링된 적이
+  없었을 가능성**이 있다(A-4, 단정은 안 함 — 이번에 처음 실제 브라우저 실행으로 확인됐을 뿐).
+- **수정**: `scripts/build.py`에 `THREE_TIMER_POLYFILL` 상수 추가, `render_3d()`가 `three.min.js`
+  로드 직후·`three-spritetext.min.js`/`3d-force-graph.min.js` 로드 전에 삽입한다. 필요한 계약
+  (인자 없는 생성자, `update()`가 `this`를 반환해 `.getDelta()` 체이닝 가능)은 추측이 아니라
+  `vendor/3d-force-graph.min.js`의 실제 호출부(`new Ak.Timer`, `this.timer.update().getDelta()`)를
+  직접 grep해서 그대로 추출했다(A-2). 기존 `THREE.Timer`가 있으면 안 덮어씀(`!window.THREE.Timer`
+  가드) — 나중에 애드온 포함 벤더로 바뀌어도 안전.
+- **검증(A-1)**: 재빌드 후 브라우저에서 실제 JS 상태 확인 — `window.THREE.Timer`가 `"function"`,
+  `window.ForceGraph3D`가 `"function"`(이전엔 `undefined`/에러), `<canvas>` 1개 생성 + 실제 WebGL
+  컨텍스트 획득 성공(`webglContextOk:true`), 페이지 본문에 통계(노드73·연결141·연체48)까지 정상
+  렌더링됨. 이 프리뷰 도구에서 처음 봤던 콘솔 에러는 **탭에 남아있던 stale 로그**였음을 재확인(같은
+  탭에서 재조사 중 새 코드 상태와 무관하게 예전 에러가 계속 보고됨 — 다른 방법으로 상태를 직접
+  질의해 확인). M3에서 추가한 빈도 패널도 3D 페이지에서 정상 동작 확인(기간 칩 16개, 클라우드 정상).
+  `canvasSize:[0,0]`은 이 프리뷰 도구의 뷰포트 0 한계로 남음(2D의 SVG viewBox 이슈와 같은 종류,
+  실제 데스크톱 브라우저에서는 정상 크기).
+- **회귀 잠금**: `tests/test_build.py` 신규 3케이스 — 폴리필이 `three.min.js` 다음·
+  `3d-force-graph.min.js` 앞에 오는지(순서가 이 버그의 핵심이라 가장 중요), 기존 Timer를 안
+  덮어쓰는지, 실제 호출 계약과 일치하는 메서드가 정의됐는지. pytest **72 passed**(69+3).
+- 폴백/하드코딩: 없음(계약을 실제 코드에서 추출한 정상적인 호환성 패치).
+- 이 발견은 M3 작업 범위 밖의 독립적인 버그 수정이라 별도 IMP/M 태스크 ID 없이 여기 기록한다
+  (2026-08-05 `new.py` 버그 수정과 같은 성격).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

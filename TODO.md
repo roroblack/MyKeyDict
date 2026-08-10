@@ -35,17 +35,16 @@
   생성 + 실제 `rollup: 10 weeks` 커밋. 검증 중 실버그 1건 발견·수정(부모 디렉터리 미생성). pytest 69
   passed. 보고서: [report_20260810_1520.md](docs/reports/report_20260810_1520.md)(+easy) ✅
 - [x] **M3 완료** (빈도 시각화, G3): `build.py`(2D+3D)에 태그/키워드 워드클라우드 오버레이 패널,
-  외부 라이브러리 없이 flex-wrap 구현. 2D는 브라우저 실행으로 완전 검증, 3D는 프리뷰 환경의 벤더
-  Three.js 로드 실패로 문법검증+코드동일성으로 대체(실 브라우저 재확인 필요 — 아래 항목). 보고서:
-  [report_20260810_1654.md](docs/reports/report_20260810_1654.md)(+easy) ✅
+  외부 라이브러리 없이 flex-wrap 구현. 보고서: [report_20260810_1654.md](docs/reports/report_20260810_1654.md)(+easy) ✅
+- [x] **실버그 수정**: 3D 그래프(`graph-3d.html`)가 M1부터 실제로는 한 번도 렌더링된 적 없었을 수
+  있는 벤더 조합 버그 발견·수정. `vendor/three.min.js`에 없는 `THREE.Timer`를 `3d-force-graph.min.js`
+  가 있다고 착각해 죽던 문제(`Ak.Timer is not a constructor`) — `build.py`에 폴리필 추가. 사용자의
+  실 브라우저 보고로 발견. 회귀 3케이스, 누적 72 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-10 ✅
 
 ## 지금 할 일 (Now)
 
 - [ ] 다음 마일스톤 선택 대기 — 후보: M-Import-AI(로컬 모델 보강) / M-Harvest(워크스페이스 하베스터)
   / M4 마무리(영속성·릴리스 검증, 현재 1/4). 사용자 결정 필요.
-- [ ] **실 브라우저로 재확인 필요**: `dist/graph-3d.html`의 "빈도" 패널이 정상 동작하는지(M3에서
-  이 프리뷰 도구의 Three.js 로드 실패로 라이브 검증을 못 함 — 코드는 2D와 동일하고 문법 검증은
-  통과했지만 실제 실행 확인은 아직임).
 - [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
   innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
   `W = window.innerWidth - 330`이 음수가 될 때 방어 필요.
