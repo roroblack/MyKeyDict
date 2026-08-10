@@ -33,11 +33,12 @@ Obsidian 은 closed-source(상업 라이선스 보유)다. 그래서 경계를 �
 ```
 keyword-vault/
 ├── notes/2026/W26/*.md   # 연/주 단위 키워드 노트
+│              └── _index.md  # 주간 롤업(G2, 파생 산출물) — make rollup 으로 생성
 ├── scripts/
 │   ├── new.py            # 키워드 노트 생성
 │   ├── build.py          # 단일 HTML 그래프 빌드 (D3 인라인)
 │   ├── review.py         # 복습 큐 (SM-2)
-│   ├── stats.py          # 주/월/연 집계
+│   ├── stats.py          # 주/월/연 집계 + 주간 롤업(G2) 생성
 │   ├── commit.py         # G1 공용 git 커밋 헬퍼
 │   ├── vault.py          # 공용 파싱 헬퍼(frontmatter/slug/마감일) — 위 스크립트들이 공유
 │   ├── extract.py        # M-Import: DeonLv 글/index.html → 필드 추출 (의존성 0)
@@ -85,6 +86,7 @@ make test       # 단위 테스트 (commit.py 등)
 make save M="add(W26): ..."   # build + git commit (일괄 저장)
 make import SRC=sources/DeonLv          # DeonLv 노트 임포트 (아래 §임포터 참조)
 make import-fetch                        # DeonLv 소스 clone/pull (네트워크 필요)
+make rollup     # 주차별 _index.md 갱신 (아래 §주간 롤업 참조)
 ```
 
 (make 없이) `python scripts/build.py` 처럼 직접 실행해도 된다.
@@ -102,6 +104,20 @@ make import-fetch                        # DeonLv 소스 clone/pull (네트워�
 
 `review.py` 가 오늘 마감 키워드를 뽑는다. 회상 품질을 입력하면 다음 복습일이 정해진다.
 `0` 모름 · `3` 어렵게 기억 · `4` 기억 · `5` 즉시. 3 미만이면 interval 이 1일로 리셋된다.
+
+## 주간 롤업 (G2)
+
+`make rollup`을 돌리면 각 주차 폴더에 `_index.md`가 생긴다 — 그 주에 추가한 키워드 목록(태그 포함)과
+그 키워드들의 **현재**(오늘 기준) 복습 상태를 한눈에 보여준다. GitHub나 Obsidian에서 `notes/2026/W26/`
+폴더를 열면 바로 보인다.
+
+- **파생 산출물**이다 — 데이터의 원본은 여전히 키워드 노트뿐이고, `_index.md`는 언제 지워도 `make
+  rollup`으로 다시 만들 수 있다(직접 편집하지 말 것).
+- `new.py`/`import_deonlv.py`가 만드는 노트와 달리 **매번 덮어쓴다**(idempotent-skip 아님) — 사용자가
+  손대는 파일이 아니라서다.
+- 기본으로 자동 커밋(`rollup: N weeks`). `make rollup NOCOMMIT=1`로 끌 수 있다.
+- "그 주에 추가한 키워드"만 다룬다. "그 주에 실제로 복습한 이력"은 현재 스키마에 로그가 없어 범위
+  밖이다(복습 상태는 항상 "지금 기준"이다).
 
 ## 그래프 사용법
 
@@ -145,6 +161,7 @@ make import SRC=sources/DeonLv OVERWRITE=1 NOCOMMIT=1
 | `edit:` | `edit: Softmax 연결 추가` |
 | `review:` | `review: 5 cards` |
 | `import(deonlv):` | `import(deonlv): 5 notes` |
+| `rollup:` | `rollup: 10 weeks` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/d3.min.js` 는 영속성을 위해 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.

@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | **`M-Import` `DONE`**(5/5) — 다음 마일스톤 미정(M2/M3/M-Import-AI/M-Harvest 후보, `TODO.md` 참조) |
-| Active plan | `docs/plans/plan_M-Import_20260706_1011.md` (완료) |
+| Active phase | **`M2` `DONE`**(4/4) — 다음 마일스톤 미정(M3/M-Import-AI/M-Harvest 후보) |
+| Active plan | `docs/plans/plan_M2_20260810_1514.md` (완료) |
 | Next task | 없음 — 다음 마일스톤 선택 대기 |
-| Current status | `DONE` (M-Import) — IMP-001~IMP-005 완료(59 tests), 실제 65글 임포트 완료 |
+| Current status | `DONE` (M2) — pytest 69 tests, 실 vault 10주차 롤업 생성 완료 |
 | Last updated | 2026-08-10 |
 
 ---
@@ -44,7 +44,7 @@ Update rules:
 |---|---|---|---|---|
 | `M0` | 거버넌스 + 통합 설계 | `integration_overview.md` | `DONE` | 4/4 |
 | `M1` | 베이스 승격 + G1 자동 커밋 | `plan_M1_20260630_1748.md` | `DONE` | 7/7 |
-| `M2` | G2 주간 롤업(`_index.md`) | (plan_M2 예정) | `TODO` | 0/4 |
+| `M2` | G2 주간 롤업(`_index.md`) | `plan_M2_20260810_1514.md` | `DONE` | 4/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | (plan_M3 예정) | `TODO` | 0/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
@@ -98,10 +98,10 @@ Hard fences:
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `M2-001` | `TODO` | `stats.py` 확장: 주차별 키워드 집계 | 주차별 추가/복습 수 산출 |
-| `M2-002` | `TODO` | `notes/YYYY/Wnn/_index.md` 자동 생성 | 파생 산출물, 노트에서 재생성 가능(I-1) |
-| `M2-003` | `TODO` | Makefile `make rollup` 타깃 + README | 명령 1개로 인덱스 갱신 |
-| `M2-004` | `TODO` | 검증 + 보고서 2종 + 트래커/HISTORY | 실데이터 8노트로 확인 |
+| `M2-001` | `DONE` | `stats.py` 확장: 주차별 키워드 집계 | 2026-08-10. `group_by_week`/`_review_buckets`(기존 main() 중복 로직과 통합) 추가. 단위 테스트로 확인 |
+| `M2-002` | `DONE` | `notes/YYYY/Wnn/_index.md` 자동 생성 | `render_rollup`/`write_rollups`(파생 산출물, 매번 덮어씀 — I-1). 실 vault 10주차 전부 생성, 콘솔 집계와 합계 일치(73) 확인 |
+| `M2-003` | `DONE` | Makefile `make rollup` 타깃 + README | `make rollup`/`NOCOMMIT=1`, README §주간 롤업 + 폴더구조·커밋컨벤션 갱신 |
+| `M2-004` | `DONE` | 검증 + 보고서 2종 + 트래커/HISTORY | 실데이터 73노트(10주차)로 확인, build.py 회귀 없음(노드73/엣지141 불변) 재확인. pytest 69 passed |
 
 ### M3 — Frequency Visualization (G3)  *(상세는 plan_M3에서 확정)*
 
@@ -200,3 +200,4 @@ Hard fences:
 | 2026-08-06 (IMP-003) | Claude | **IMP-003 `DONE`**: 노트 생성기. `scripts/notegen.py` 신규(build_links/render_note/note_path/plan_notes/write_notes, idempotent+dedupe 분리). `slug`/`week_path`를 `vault.py`로 이동해 new.py와 공유(동일 term이 다른 파일명으로 갈라지는 것 방지). **실데이터 전체 파이프라인**: 실제 DeonLv 글 5개(topic 혼합, `.blog/ml`·`.blog/sql`·`.blog/python`에서 fetch) → parse_index→parse_post→tags_for→write_notes→build.collect 실행, 콜론 term 정상·idempotent 재실행(재작성 0)·slug충돌 skip+경고(H-3) 확인. **부수 발견(A-5, 트래커 M-Import 섹션 상단에 기록)**: DeonLv 소스가 2026-07-01 분석 이후 실제로 바뀜 — 글 56→67개, `.blog/<topic>/` 하위폴더 구조로 재편, 루트 index.html은 구구조(52개)에 머물러 15개 글이 범주칩 없음(설계상 None으로 정상 처리됨을 실증). IMP-004가 재귀 순회로 바꿔야 함. pytest **50 passed**(37+13). 다음 `IMP-004`. |
 | 2026-08-06 (IMP-004) | Claude | **IMP-004 `DONE`**: `scripts/import_deonlv.py` CLI. `--src` 재귀 `rglob("*.html")`(`.blog/<topic>/` 구조 대응) + index.html 범주매핑 + G1 `commit.py` 오케스트레이션(`import(deonlv): N notes`). `--dry-run`/`--overwrite`/`--no-commit`/`--repo-url`/`--branch`. `.gitignore`(sources/)·`Makefile`(import/import-fetch)·README(§임포터) 갱신. 단위 8(합성 소스트리) + **실데이터**: 실제 글 5개로 격리된 임시 볼트에서 dry-run→실행→idempotent 재실행(재작성 0)→overwrite→index.html 없음(경고+범주없이 진행)→**실제 git 저장소 자동커밋 생성 확인**→`build.py`(노드5/엣지1) 전체 파이프라인 실행. 실 vault(`notes/`/`dist/`) 미접촉(격리 검증, git status로 재확인). pytest **58 passed**(50+8). M-Import **4/5** — 마지막 `IMP-005`(실제 67글 임포트 검증 + 보고서 2종)만 남음. |
 | 2026-08-10 (IMP-005) | Claude | **IMP-005 `DONE` — M-Import 마일스톤 전체 `DONE`(5/5)**. 사용자 승인 후 실제 저장소로 최종 검증: `sources/DeonLv` clone → `--dry-run`(67후보, slug충돌 2) → 원인 조사(H-3)에서 **실버그 발견**: `retrospective_w4.html`의 에디터 자동 백업 2개(`.backup_<timestamp>.html`)를 `should_skip()`이 몰라서 통과시켰고, 알파벳 정렬상 백업이 원본보다 먼저 처리돼 **원본 대신 백업이 채택**되는 역효과가 있었음 — `should_skip()`에 필터 추가 + 회귀 테스트로 즉시 수정(커밋 `3278a05`), 재검증(65후보, 충돌0). 사용자 승인 후 **실제 임포트 실행**: 65개 노트 생성, `import(deonlv): 65 notes` 커밋(`58e1790`, 정확히 65개 파일·1976줄 추가·기존 8노트 diff 0 확인). `build.py` 재실행 → 노드73(8+65)/엣지141/깨진링크0/고립34(topic_of 파일명 휴리스틱 한계, 기존에 알려진 사항). **브라우저로 `dist/graph.html` 실제 오픈**해 DOM에서 73개 타이틀 전체·통계 일치 확인(A-1). SVG viewBox 콘솔 에러 1건 관찰 — 프리뷰 환경의 `window.innerWidth=0`(정적 스냅샷 렌더링) 한계로 추정, 실사용자 브라우저에서 재현되는지는 **미확인**(A-4, 단정하지 않음) → `TODO.md`에 후속 확인 항목으로 남김. pytest **59 passed**(58+1). 보고서 2종: [report_20260810_1506.md](../reports/report_20260810_1506.md)(+easy). 폴백/하드코딩: 없음. **M-Import 완료** — 다음 마일스톤(M2/M3/M-Import-AI/M-Harvest)은 사용자 선택 대기. |
+| 2026-08-10 (M2) | Claude | **M2 `DONE`(4/4)**: 주간 롤업(G2). 사용자 지시로 착수, [plan_M2](../plans/plan_M2_20260810_1514.md) 작성. `scripts/stats.py`에 `group_by_week`/`render_rollup`/`write_rollups` 추가 + `--rollup`/`--no-commit` 플래그, 기존 main()의 복습-상태 분류 중복 로직을 `_review_buckets()`로 통합. `_index.md`는 파생 산출물이지만(I-1) `dist/`와 달리 git에 커밋(GitHub/Obsidian에서 바로 훑어보는 목적) + 매번 덮어씀(idempotent-skip 아님, 사용자가 안 만지는 파일). **단위 테스트 작성 중 실버그 발견**: `write_rollups()`가 부모 디렉터리 생성 없이 바로 씀 → 신규 주차에서 `FileNotFoundError`(기존 real vault엔 주차 폴더가 이미 있어서 안 드러났던 문제) — `mkdir(parents=True, exist_ok=True)` 추가로 즉시 수정. `tests/test_stats.py` 10케이스. **실데이터**: 실 vault(10주차·73노트) 전체에 `--rollup` 실행 → 각 `_index.md`의 "이번 주 추가" 합계가 콘솔 `stats.py` 전체 73과 정확히 일치(주차별도 전부 일치), `build.py` 재실행해 `_index.md`가 그래프에 안 끼어듦(노드73/엣지141 불변) 확인. pytest **69 passed**(59+10). Makefile `rollup` 타깃 + README §주간 롤업 절 추가. 폴백/하드코딩: 없음. 보고서 2종: [report_20260810_1520.md](../reports/report_20260810_1520.md)(+easy). |

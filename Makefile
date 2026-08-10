@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch
+.PHONY: new build review list stats save test import import-fetch rollup
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -17,6 +17,12 @@ list:
 
 stats:
 	@python scripts/stats.py
+
+# G2: 주차별 notes/YYYY/Wnn/_index.md 갱신(파생 산출물, 항상 덮어씀) + 기본 자동 커밋.
+#   make rollup
+#   make rollup NOCOMMIT=1
+rollup:
+	@python scripts/stats.py --rollup $(if $(NOCOMMIT),--no-commit)
 
 # 단위 테스트 (commit.py 등)
 test:
