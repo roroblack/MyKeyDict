@@ -122,6 +122,29 @@
   확인). pytest **59 passed**(58+1).
 - 아직 실제로 노트를 쓰지는 않았다(사용자 요청대로 dry-run까지만) — 다음은 사용자 확인 후 실제 임포트.
 
+### IMP-005 완료: 실제 임포트 실행 — M-Import 마일스톤 전체 완료 (5/5)
+- 사용자에게 "무엇이 어디에 어떻게 생기는지" 실제 렌더링된 노트 예시로 설명(노트 1개를 디스크에 안 쓰고
+  `render_note()`로 미리보기 생성해 term/tags/links/provenance/정의를 그대로 보여줌) → 승인 받아 진행.
+- **실제 임포트 실행**: `python scripts/import_deonlv.py --src sources/DeonLv` — 65개 노트 생성,
+  G1 자동 커밋 `import(deonlv): 65 notes`(`58e1790`).
+- **검증(A-1)**: `git show --stat`으로 정확히 65 files changed·1976 insertions·0 deletions 확인.
+  기존 8노트(`attention.md`/`transformer.md` 등 정확한 원본 경로)에 대해 `git diff HEAD~2`가 완전히
+  비어있음을 확인 — 임포트가 기존 콘텐츠를 전혀 건드리지 않았음을 실증.
+- `build.py` 재실행: 노드 **73**(기존8+신규65) / 엣지 **141** / 깨진 링크 **0** / 고립 노드 34(여러
+  글이 고유한 topic_of 토큰이라 다른 글과 안 이어짐 — topic_of가 파일명 접두어 기반이라 폴더명(진짜
+  주제 그룹)과 어긋나는 기존 한계, 새 버그 아님).
+- **브라우저로 실제 확인(A-1)**: `dist/graph.html`을 Chrome 프리뷰로 열어 DOM 텍스트에서 73개 타이틀
+  전부·상단 통계(노드73/연결141/연체48)가 build.py 콘솔 출력과 정확히 일치함을 확인. 콘솔에 `<svg>
+  viewBox` 음수값 에러 1건 관찰(`0,0,-330,0`) — `build.py`의 `W = window.innerWidth - 330`이 프리뷰
+  환경의 `window.innerWidth=0`(로컬 file:// 정적 스냅샷 렌더링 한계로 추정)에서 음수가 되는 것으로
+  보이나, **실제 사용자 브라우저(정상 뷰포트)에서도 재현되는지는 확인하지 못했다**(A-4, 단정 안 함) —
+  `TODO.md`에 후속 확인 항목으로 남김. M-Import 범위 밖(build.py는 M1의 기존 코드, 이번 작업이 만든
+  코드 아님)이라 지금 고치지 않음.
+- pytest **59 passed**. 보고서 2종: [report_20260810_1506.md](docs/reports/report_20260810_1506.md)
+  (+easy). 폴백/하드코딩: 없음.
+- **M-Import 마일스톤(IMP-001~005) 전체 `DONE`.** 다음 마일스톤은 사용자 선택 대기(M2/M3/
+  M-Import-AI/M-Harvest, `TODO.md` 참조).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)

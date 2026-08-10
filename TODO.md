@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-08-06
+> Last updated: 2026-08-10
 
 ---
 
@@ -27,19 +27,18 @@
   IMP-003 착수 전 선결. 회귀 7케이스, 누적 21 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-05.
 - [x] **[코드]** `scripts/vault.py` 신설 — build/review/stats의 frontmatter 파싱·마감일 계산
   중복 3벌 통합. 회귀 8케이스, 누적 29 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-06.
+- [x] **M-Import 완료** (IMP-001~005): DeonLv 규칙 기반 임포터 전체. `extract.py`(파싱+범주매핑)·
+  `notegen.py`(노트생성)·`import_deonlv.py`(CLI). **실제 65글 임포트 완료** — vault 노트 8→73개,
+  `import(deonlv): 65 notes` 커밋. 실행 중 실버그 1건 발견·수정(에디터 백업파일 미필터). pytest 59
+  passed. 보고서: [report_20260810_1506.md](docs/reports/report_20260810_1506.md)(+easy) ✅
 
 ## 지금 할 일 (Now)
 
-- [x] **M-Import 계획서** 작성 (plan_M-Import_20260706_1011)
-- [x] **IMP-001**: `extract.py` 파서 — 단위 7 + 실데이터 3글 확인 (누적 14 passed) ✅
-- [x] **IMP-002**: index.html 범주칩 매핑(파일명→회고/실습/일자/기타) + 주제 토큰 — 실제 index.html
-  fetch로 마크업 확인, 52글 전체 실데이터 검증(회고10·일자31·실습7·기타4 사이트 표기와 일치) ✅
-- [x] **IMP-003**: 노트 생성기(frontmatter+provenance, idempotent, dedupe) — `notegen.py` 신규,
-  실제 글 5개로 파이프라인 전체 검증(idempotent 재실행 확인). term 장황성은 계획대로 M-Import-AI로 미룸.
-  **발견**: DeonLv 소스가 56→67글·`.blog/<topic>/` 폴더구조로 변경됨(IMP-004가 재귀 순회로 대응 필요) ✅
-- [x] **IMP-004**: `import_deonlv.py` CLI + make + G1 커밋 + --dry-run — `.blog/**/*.html` 재귀 순회로
-  구현, 실제 글 5개로 격리된 임시 볼트에서 dry-run→실행→idempotent→overwrite→실제 git 커밋까지 전부 검증 ✅
-- [ ] **IMP-005**: 실 검증(실제 67글 기준) + 보고서 2종
+- [ ] 다음 마일스톤 선택 대기 — 후보: M2(주간 롤업) / M3(빈도 시각화) / M-Import-AI(로컬 모델 보강) /
+  M-Harvest(워크스페이스 하베스터). 사용자 결정 필요.
+- [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
+  innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
+  `W = window.innerWidth - 330`이 음수가 될 때 방어 필요.
 
 ## 예정 (Backlog)
 
@@ -51,12 +50,12 @@
 - [x] `tests/test_commit.py` + build 회귀 (7 passed)
 - [x] 자체검토(H-3 5케이스) + 보고서 2종 + 트래커/HISTORY
 
-### M-Import — DeonLv 임포터 (규칙 기반, 의존성 0)
+### M-Import — DeonLv 임포터 (규칙 기반, 의존성 0) ✅ 완료
 - [x] HTML 파서 (og:title/h1→term, description→정의, CH 헤딩→핵심) ✅
 - [x] 범주 태깅 (index 범주칩 + 파일명 주제) ✅
 - [x] 노트 생성 (notes/…/term.md + 링크) ✅
 - [x] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인 ✅
-- [ ] 검증 + 보고서 2종 + 트래커/HISTORY
+- [x] 검증 + 보고서 2종 + 트래커/HISTORY — 실제 65글 임포트, pytest 59 passed ✅
 
 ### M-Import-AI — 로컬 모델 보강 (옵션)
 - [ ] provider 인터페이스 + `--enrich embed|llm` (모델 없으면 강등)
