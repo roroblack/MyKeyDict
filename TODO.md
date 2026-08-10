@@ -31,10 +31,13 @@
   `notegen.py`(노트생성)·`import_deonlv.py`(CLI). **실제 65글 임포트 완료** — vault 노트 8→73개,
   `import(deonlv): 65 notes` 커밋. 실행 중 실버그 1건 발견·수정(에디터 백업파일 미필터). pytest 59
   passed. 보고서: [report_20260810_1506.md](docs/reports/report_20260810_1506.md)(+easy) ✅
+- [x] **M2 완료** (주간 롤업, G2): `stats.py`에 `--rollup` 추가, 실 vault 10주차 전부 `_index.md`
+  생성 + 실제 `rollup: 10 weeks` 커밋. 검증 중 실버그 1건 발견·수정(부모 디렉터리 미생성). pytest 69
+  passed. 보고서: [report_20260810_1520.md](docs/reports/report_20260810_1520.md)(+easy) ✅
 
 ## 지금 할 일 (Now)
 
-- [ ] 다음 마일스톤 선택 대기 — 후보: M2(주간 롤업) / M3(빈도 시각화) / M-Import-AI(로컬 모델 보강) /
+- [ ] 다음 마일스톤 선택 대기 — 후보: M3(빈도 시각화) / M-Import-AI(로컬 모델 보강) /
   M-Harvest(워크스페이스 하베스터). 사용자 결정 필요.
 - [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
   innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
@@ -71,8 +74,8 @@
 - [ ] `make harvest-apply` (체크→승격, 미체크→휴지통) + 신뢰도 자동승격
 - [ ] include/exclude·시크릿 배제 + 실 워크스페이스 검증 + 보고서 2종
 
-### M2 — 주간 롤업(G2)
-- [ ] `stats.py` 주차 집계 → `notes/YYYY/Wnn/_index.md` 생성 + `make rollup`
+### M2 — 주간 롤업(G2) ✅ 완료
+- [x] `stats.py` 주차 집계 → `notes/YYYY/Wnn/_index.md` 생성 + `make rollup` ✅
 
 ### M3 — 빈도 시각화(G3)
 - [ ] `build.py` 인라인 워드클라우드/빈도 패널 (외부 도구 0)

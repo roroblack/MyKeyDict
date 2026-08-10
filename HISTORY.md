@@ -145,6 +145,26 @@
 - **M-Import 마일스톤(IMP-001~005) 전체 `DONE`.** 다음 마일스톤은 사용자 선택 대기(M2/M3/
   M-Import-AI/M-Harvest, `TODO.md` 참조).
 
+### M2 완료: 주간 롤업 (G2)
+- 사용자 지시("M2 진행해줘")로 착수. 계획서 [plan_M2_20260810_1514.md](docs/plans/plan_M2_20260810_1514.md)
+  작성 후 구현. `scripts/stats.py`에 `group_by_week`/`render_rollup`/`write_rollups` 추가,
+  `--rollup`/`--no-commit` 플래그. 기존 `main()`의 복습-상태 분류(연체/오늘/3일내/여유/미설정) 중복
+  로직을 `_review_buckets()`로 통합(콘솔 대시보드와 롤업이 같은 함수 공유).
+- **설계**: `_index.md`는 파생 산출물(I-1)이지만 `dist/`와 달리 `notes/` 트리 안에 두고 git에
+  커밋한다(GitHub·Obsidian에서 바로 훑어보는 목적). `new.py`/`notegen.py`와 달리 idempotent-skip이
+  아니라 **매번 덮어씀**(사용자가 안 만지는 파일이라). G1 재사용(`rollup: N weeks`, 기본 자동 커밋).
+- **검증 중 실버그 발견·수정**: `tests/test_stats.py` 작성 중 `write_rollups()`가 부모 디렉터리
+  생성 없이 바로 쓰다가 `FileNotFoundError`로 죽는 것을 발견 — 실 vault는 모든 주차 폴더가 이미
+  있어서 안 드러났던 문제. `mkdir(parents=True, exist_ok=True)` 추가로 즉시 수정(notegen.py와 같은
+  패턴). `tests/test_stats.py` 10케이스, pytest **69 passed**(59+10).
+- **실데이터 검증(A-1)**: 실 vault(73노트·10주차)에 `--rollup` 실행 → 각 `_index.md`의 "이번 주 추가"
+  합계가 콘솔 `stats.py` 전체(73)·주차별 분포와 전부 일치. `build.py` 재실행해 `_index.md`가 그래프
+  파싱에서 정상 제외됨(노드73/엣지141 불변) 확인. `--no-commit` 없이 실행해 **실제 git 커밋**
+  `rollup: 10 weeks`(`0048b2e`) 생성 — `git show --stat`으로 정확히 10개 파일·193줄만 변경 확인.
+- `Makefile`(`rollup` 타깃)·`README.md`(§주간 롤업, 폴더구조, 커밋컨벤션 갱신). 폴백/하드코딩: 없음.
+- 보고서 2종: [report_20260810_1520.md](docs/reports/report_20260810_1520.md)(+easy).
+- **M2 완료(4/4).** 다음 마일스톤은 사용자 선택 대기(M3/M-Import-AI/M-Harvest).
+
 ## 2026-08-05
 
 ### 프로젝트 분석 중 발견한 버그 2건 수정 (`new.py`, IMP-003 착수 전 선결)
