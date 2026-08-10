@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | **`M3` `DONE`**(4/4) — 다음 마일스톤 미정(M-Import-AI/M-Harvest 후보) |
-| Active plan | `docs/plans/plan_M3_20260810_1632.md` (완료) |
-| Next task | 없음 — 다음 마일스톤 선택 대기 |
-| Current status | `DONE` (M3) — 2D 완전 검증, 3D는 문법+코드동일성 검증(프리뷰 환경 한계로 실행 미확인) |
+| Active phase | `M-Import-AI`(로컬 모델 보강) 착수 — 사용자 지시 |
+| Active plan | `docs/plans/plan_M-Import-AI_20260810_1752.md` |
+| Next task | `IMPAI-002`/`IMPAI-003` — Layer 1(임베딩 범주분류·자동링크) + Layer 2(term 축약) 통합 |
+| Current status | `DOING` (M-Import-AI). IMPAI-001 완료(enrich.py, 실제 KURE-v1·x600 Ollama로 검증됨) |
 | Last updated | 2026-08-10 |
 
 ---
@@ -47,7 +47,7 @@ Update rules:
 | `M2` | G2 주간 롤업(`_index.md`) | `plan_M2_20260810_1514.md` | `DONE` | 4/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | `plan_M3_20260810_1632.md` | `DONE` | 4/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
-| `M-Import-AI` | G4 로컬 모델 보강(옵션) | `report_20260701_1046.md` | `TODO` | 0/4 |
+| `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DOING` | 1/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
 | `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `DOING` | 1/4 |
 
@@ -136,10 +136,15 @@ Hard fences:
 
 > 모델 결정: 임베딩=**KURE-v1**(도전자 Qwen3-Embedding 0.6B/4B, 폴백 BGE-M3 — EmbeddingGemma 한국어 부적합) / 생성=**Gemma 4 E4B**(Apache 2.0·멀티모달, 한국어 대안 Qwen 3.5/3.6 4B). 근거: `report_20260701_1046.md` §6b·§6c.
 > 원칙: 임포트 시 1회 실행, 모델 부재 시 Layer 0으로 우아하게 강등, 출력은 검토 후 커밋(I-6).
+> **(2026-08-10 착수 시 재확인, A-4/A-5)** 이 머신엔 GPU가 없다. 사용자 소유 GPU 워크스테이션(x600,
+> RTX 4070 SUPER 12GB, SSH 접속)에 Ollama가 이미 설치돼 있고 **`gemma4:e4b`(9.6GB)도 이미 pull됨** —
+> 원 리서치 추천과 정확히 일치. Layer 1(KURE-v1, 0.6B)은 이 머신 CPU로 충분해 로컬 실행, Layer 2는
+> SSH 로컬포트포워딩(`ssh -f -N -L 11434:127.0.0.1:11434 x600`)으로 x600의 Ollama를 호출. 상세
+> 아키텍처 결정은 [plan_M-Import-AI_20260810_1752.md](../plans/plan_M-Import-AI_20260810_1752.md) §3.
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `IMPAI-001` | `TODO` | Extractor provider 인터페이스 + `--enrich embed|llm` 플래그 | 모델 없으면 Layer 0으로 강등 |
+| `IMPAI-001` | `DONE` | Extractor provider 인터페이스 + `--enrich embed|llm` 플래그 | 2026-08-10. `scripts/enrich.py` 신규: `EmbedProvider`(KURE-v1, 로컬 CPU)·`LLMProvider`(x600 Ollama `/api/chat`, SSH 터널 경유) — 둘 다 모델/네트워크 없으면 예외 없이 `available()=False`+강등. 단위 11케이스(모킹, 모델 로드 실패·헬스체크 실패·UTF-8 인코딩 회귀 포함) + **실데이터**: 실제 KURE-v1로 임베딩(관련 글 유사도 0.547 > 무관 글 0.393, 정상 순서) + 실제 x600 Ollama로 term 축약 2건 확인(둘 다 정확하고 짧은 한국어 키워드 반환). 실행 중 발견: `/api/generate`는 이 `gemma4:e4b` 태그의 커스텀 Modelfile(`TEMPLATE {{ .Prompt }}`) 때문에 지시를 무시함 → `/api/chat`만 사용(D-AI-5). `curl -d`로 한글을 셸 보간하면 Windows 콘솔 코드페이지에 mojibake돼 모델이 완전히 엉뚱한 답을 함 → Python에서 `json.dumps(...).encode("utf-8")`로 직접 바디 생성(D-AI-4, 회귀 테스트로 잠금). pytest **83 passed**(72+11) |
 | `IMPAI-002` | `TODO` | Layer 1 임베딩(KURE-v1): 범주 자동분류 + 관련 키워드 자동 `[[링크]]` (실데이터로 Qwen3-Embedding·BGE-M3와 A/B) | 임베딩 유사도로 태그/링크 보강, 최적 모델 선정 |
 | `IMPAI-003` | `TODO` | Layer 2 생성(Gemma 4 E4B, 옵션): 정의 초안·핵심 개념 선별(+이미지 캡션 가능) | 출력은 초안, 자동 커밋 금지(검토 후) |
 | `IMPAI-004` | `TODO` | 소규모 모델 비교(H-1) + 의존성 격리 문서화(§5) + 보고서 2종 + TODO/트래커/HISTORY | DeonLv 샘플로 후보 비교 후 채택 |
