@@ -40,11 +40,19 @@
   있는 벤더 조합 버그 발견·수정. `vendor/three.min.js`에 없는 `THREE.Timer`를 `3d-force-graph.min.js`
   가 있다고 착각해 죽던 문제(`Ak.Timer is not a constructor`) — `build.py`에 폴리필 추가. 사용자의
   실 브라우저 보고로 발견. 회귀 3케이스, 누적 72 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-10 ✅
+- [x] **M-Import-AI IMPAI-001~003**: `enrich.py`(KURE-v1 로컬 임베딩 + x600 GPU서버 Ollama 원격
+  생성) + `import_deonlv.py`에 `--enrich embed|llm|both` 통합. 실 65글 전체 실행 — 범주추론10·
+  자동링크25·term축약65, slug충돌0. 실행 중 진짜 버그 3건 발견·수정(Ollama Modelfile 커스텀 템플릿,
+  Windows 셸 UTF-8 mojibake, 최근접이웃 오분류→centroid로 교체). 생성 결과에서 잘림 아티팩트 1건
+  발견해 "생성 LLM은 검토 후 커밋" 규칙(강제 no-commit)이 실제로 필요함을 실증. pytest 98 passed.
+  상세: [HISTORY.md](HISTORY.md) 2026-08-10 ✅
 
 ## 지금 할 일 (Now)
 
-- [ ] 다음 마일스톤 선택 대기 — 후보: M-Import-AI(로컬 모델 보강) / M-Harvest(워크스페이스 하베스터)
-  / M4 마무리(영속성·릴리스 검증, 현재 1/4). 사용자 결정 필요.
+- [ ] **사용자 확인 필요**: M-Import-AI 보강(범주·링크·term축약)을 실제로 적용할까? 이미 임포트된
+  실 65노트에 적용하려면 term 변경에 따른 파일명 변경을 다루는 "마이그레이션" 경로가 새로 필요하다
+  (지금은 "신규 임포트" 경로만 있어 그대로 실행하면 기존 파일은 안 건드리고 새 파일이 추가돼 중복됨).
+- [ ] `IMPAI-004`(A/B 비교 범위 결정 + 의존성/인프라 문서화 + 보고서 2종) — M-Import-AI 마무리.
 - [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
   innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
   `W = window.innerWidth - 330`이 음수가 될 때 방어 필요.
@@ -66,11 +74,11 @@
 - [x] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인 ✅
 - [x] 검증 + 보고서 2종 + 트래커/HISTORY — 실제 65글 임포트, pytest 59 passed ✅
 
-### M-Import-AI — 로컬 모델 보강 (옵션)
-- [ ] provider 인터페이스 + `--enrich embed|llm` (모델 없으면 강등)
-- [ ] Layer 1 임베딩(KURE-v1): 범주 자동분류 + 자동 링크 (Qwen3-Embedding·BGE-M3와 A/B로 최종 선정)
-- [ ] Layer 2 생성(Gemma 4 E4B, 옵션): 정의 초안 (검토 후 커밋)
-- [ ] 소규모 모델 비교 + 의존성 격리 문서화 + 보고서 2종
+### M-Import-AI — 로컬 모델 보강 (옵션, x600 GPU서버 연동)
+- [x] provider 인터페이스 + `--enrich embed|llm` (모델 없으면 강등) ✅
+- [x] Layer 1 임베딩(KURE-v1): 범주 자동분류(centroid) + 자동 링크 — 실 65글로 검증 ✅
+- [x] Layer 2 생성(Gemma 4 E4B, x600 Ollama): term 축약 (검토 후 커밋, 강제 no-commit 구현) ✅
+- [ ] 소규모 모델 비교(BGE-M3 등) + 의존성/인프라 문서화 + 보고서 2종 (IMPAI-004)
 
 ### M-Harvest — 워크스페이스 하베스터 (G5, 별도 볼트 레포에 지속 업데이트)
 - [ ] 소스 스캐너 + 변경 감지 (git 증분 + non-git 파일 폴백, watermark)
