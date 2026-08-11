@@ -1,0 +1,5 @@
+# M-Import-AI(옵션 보강 레이어) 전용 의존성 — 기본 임포터/뷰어는 이거 없이도 완전히 동작한다(I-6).
+# 설치: pip install -r requirements-ai.txt
+# 근거: docs/reports/fallback_20260811_1039.md
+sentence-transformers>=5.0
+numpy>=1.24

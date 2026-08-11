@@ -36,8 +36,9 @@ save: build
 #   make import SRC=sources/DeonLv
 #   make import SRC=sources/DeonLv DRYRUN=1      # 미리보기, 파일 안 씀
 #   make import SRC=sources/DeonLv OVERWRITE=1 NOCOMMIT=1
+#   make import SRC=sources/DeonLv ENRICH=both   # M-Import-AI 보강(embed|llm|both), term 바뀌면 자동 no-commit
 import:
-	@python scripts/import_deonlv.py --src "$(SRC)" $(if $(DRYRUN),--dry-run) $(if $(OVERWRITE),--overwrite) $(if $(NOCOMMIT),--no-commit)
+	@python scripts/import_deonlv.py --src "$(SRC)" $(if $(DRYRUN),--dry-run) $(if $(OVERWRITE),--overwrite) $(if $(NOCOMMIT),--no-commit) $(if $(ENRICH),--enrich $(ENRICH))
 
 # DeonLv 소스 체크아웃 확보(clone 없으면, 있으면 pull). 네트워크 필요 — 임포터 본체는 오프라인(D-I1).
 import-fetch:

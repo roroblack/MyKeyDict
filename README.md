@@ -43,10 +43,13 @@ keyword-vault/
 │   ├── vault.py          # 공용 파싱 헬퍼(frontmatter/slug/마감일) — 위 스크립트들이 공유
 │   ├── extract.py        # M-Import: DeonLv 글/index.html → 필드 추출 (의존성 0)
 │   ├── notegen.py        # M-Import: 추출된 필드 → 노트 파일 생성(idempotent+dedupe)
-│   └── import_deonlv.py  # M-Import CLI (extract+notegen 오케스트레이션)
+│   ├── import_deonlv.py  # M-Import CLI (extract+notegen 오케스트레이션, --enrich 플래그)
+│   └── enrich.py         # M-Import-AI(옵션): KURE-v1 로컬 임베딩 + x600 Ollama 원격 생성
 ├── vendor/d3.min.js      # D3 번들 (git 에 커밋 → 영속성 보장)
 ├── templates/keyword.md
 ├── sources/              # 임포트 소스 체크아웃(clone 대상, .gitignore)
+├── requirements.txt      # 핵심 의존성(pyyaml)
+├── requirements-ai.txt   # 옵션 의존성(M-Import-AI Layer 1, 기본 설치엔 없음)
 └── dist/graph.html       # 빌드 산출물 (단일 파일, .gitignore)
 ```
 
@@ -153,6 +156,35 @@ make import SRC=sources/DeonLv OVERWRITE=1 NOCOMMIT=1
 - **dedupe**: 서로 다른 두 term이 같은 파일명(slug)으로 겹치면 첫 글만 쓰고 나머지는 경고와 함께 건너뜀.
 - 소스는 읽기만 한다 — `sources/`는 `.gitignore`(볼트 저장소에 남의 콘텐츠를 넣지 않음).
 
+## M-Import-AI (로컬 모델 보강, 옵션)
+
+임포트 시 **한 번만** 실행하는 선택적 보강 레이어. 기본 임포터·뷰어는 이거 없이도 완전히 동작한다
+(I-6) — 안 켜면 지금까지와 똑같다. 클라우드 API는 안 쓴다(R0-5) — 전부 로컬/개인 소유 하드웨어.
+
+```bash
+pip install -r requirements-ai.txt   # Layer 1(임베딩)에만 필요, 기본 설치엔 없음(§의존성)
+python scripts/import_deonlv.py --src sources/DeonLv --enrich embed   # Layer 1만
+python scripts/import_deonlv.py --src sources/DeonLv --enrich llm     # Layer 2만
+python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
+```
+
+- **Layer 1(임베딩, `--enrich embed`)** — [KURE-v1](https://huggingface.co/nlpai-lab/KURE-v1)(한국어
+  특화, 0.6B, 이 머신 **CPU**에서 로컬 실행, GPU 불필요). 두 가지 일을 한다: ① `index.html`에
+  범주칩이 없는 글에 범주를 추론(가장 가까운 범주의 **centroid**와 비교 — 최근접이웃 방식은 노이즈에
+  약해서 실측 후 바꿈), ② topic 토큰이 달라도 의미상 가까운 글을 자동으로 `[[링크]]`. 결과가
+  결정적(같은 입력 → 같은 결과)이라 자동 커밋을 막지 않는다.
+- **Layer 2(생성, `--enrich llm`)** — Gemma 4 E4B. 이 프로젝트 환경엔 GPU가 없어서, **사용자 소유
+  GPU 워크스테이션(x600)의 Ollama**를 SSH 터널로 호출한다:
+  ```bash
+  ssh -f -N -L 11434:127.0.0.1:11434 x600   # 미리 열어둘 것 — enrich.py 가 스스로 만들지 않음
+  ```
+  긴 글 제목을 그래프 노드용 짧은 한국어 키워드로 축약하고, 원제목은 `aliases`로 보존한다.
+  **비결정적 출력이라 term을 실제로 바꾸면 자동 커밋을 강제로 끈다** — 결과를 사람이 검토(생성
+  아티팩트가 섞일 수 있다 — 실제로 "결정트리"가 "결정트"로 잘리는 사례가 있었다)한 뒤 직접
+  커밋해야 한다(I-6).
+- **강등**: 모델·터널·네트워크가 없으면 예외 없이 조용히 Layer 0(규칙 기반) 결과 그대로 진행한다.
+  `--enrich` 자체를 안 주면 이 레이어는 아예 관여하지 않는다.
+
 ## Git 커밋 컨벤션
 
 | prefix | 예 |
@@ -169,8 +201,10 @@ GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄
 ## 의존성
 
 ```bash
-pip install pyyaml
+pip install pyyaml                    # 핵심 — new/build/review/stats/import 전부 이거면 됨
+pip install -r requirements-ai.txt    # 옵션 — M-Import-AI Layer 1(임베딩)에만 필요
 ```
 
 빌드된 `graph.html` 은 **인터넷 없이** 동작한다. Python 도 빌드/복습 때만 필요하고,
-이미 만든 `graph.html` 을 보는 데는 브라우저만 있으면 된다.
+이미 만든 `graph.html` 을 보는 데는 브라우저만 있으면 된다. `requirements-ai.txt`는 M-Import-AI를
+쓸 때만 설치하면 된다(근거: [fallback_20260811_1039.md](docs/reports/fallback_20260811_1039.md)).
