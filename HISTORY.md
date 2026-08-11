@@ -7,6 +7,39 @@
 
 ## 2026-08-11
 
+### M-Harvest HARV-003 완료 — `--apply --dedup` (중복 병합, 5/6)
+- HARV-005 완료 직후("이어서 ㄱ") 착수. Codex CLI 자문에서 권고했던 순서(`HARV-005 → HARV-003 →
+  HARV-006`) 그대로 진행.
+- **실측으로 임계값을 정함(H-1/A-4)**: 실 vault(73노트) vs 실 하베스트 후보(28개, 이미 `.trash/`로
+  옮겨졌지만 내용은 그대로 보존돼 있어 재사용 가능)로 KURE-v1 유사도 분포를 직접 계산. 결과가
+  M-Import-AI 때(CATEGORY/LINK_SIM_THRESHOLD)와 성격이 달랐다 — **이 데이터셋엔 "진짜 중복" 쌍이
+  하나도 없었다**(vault 대비 최고 유사도 0.571, 후보들이 이 저장소 자신의 개발 메타-커밋이라 도메인
+  노트와 주제가 아예 다름). 대신 **오탐 위험**은 실측됨: 후보끼리 비교하니 서로 명백히 다른
+  사건인데 같은 템플릿 문구("M2 verification report + tracker close-out (4/4 DONE)" vs "M4 ...")를
+  써서 0.771까지 올라가는 쌍이 나왔다 — 이걸 합치면 명백한 오류. 그래서 관측된 오탐 위험(0.771)보다
+  확실히 위, 표현만 다르고 내용이 거의 동일한 수준에서만 걸리도록 **`DEDUP_SIM_THRESHOLD = 0.92`로
+  보수적으로** 잡았다(H-6 정밀도 우선, LINK_SIM_THRESHOLD 주석과 같은 원칙) — 정직하게 말하면
+  이건 "진짜 중복 실사례로 보정"이 아니라 "오탐 위험 실측 기반 보수적 상한"이고, 실제 중복이
+  관측되면 재보정이 필요하다(코드 주석에 명시).
+- **구현**: `harvest.py`에 `--dedup`(기본 OFF, `--enrich`와 동일 원칙 — sentence-transformers 여전히
+  옵션 의존성) 추가. `find_duplicates()`(승격 예정 항목을 기존 노트 term+"## 정의" 본문과 KURE-v1
+  임베딩으로 비교, `enrich.EmbedProvider` 재사용) → 임계값 이상이면 `plan_apply()`가 "promote" 대신
+  "merge"로 분류. `do_apply()`가 `_append_reappearance()`로 대상 노트 본문 끝에 "## 재등장" 섹션(없으면
+  새로 만듦)에 한 줄만 추가(origin이 이미 있으면 아무것도 안 함 — idempotent, frontmatter는 안
+  건드림) 하고 인박스 원본만 삭제(새 파일 생성 없음).
+- 단위 테스트 9케이스 추가 — `test_import_deonlv.py`의 `_FakeEmbedProvider` 패턴을 그대로 따르되,
+  `find_duplicates()`가 `embed(existing) → embed(candidates)` 쌍으로 호출하고 `do_apply()`가 내부에서
+  `plan_apply()`를 다시 부르면 이 쌍이 반복된다는 점 때문에 "호출 순서의 홀짝"으로 어떤 행렬을
+  돌려줄지 구분하는 가짜를 새로 설계(단순 "텍스트 개수로 매칭"은 existing/candidate가 같은 개수일 때
+  구별이 안 되는 문제가 있었음).
+- pytest **148 passed**(139+9). 폴백/하드코딩: 없음.
+- **실데이터 검증(H-1)**: HARV-003 작업 중 이 세션 자신의 커밋 6개가 새로 쌓여 `harvest.py`를 다시
+  실행(watermark 증분) → 인박스 신규 6건 생성. `--apply --dedup --dry-run`으로 확인하니 전부
+  미체크 상태라 dedup 로직 자체엔 안 들어가고 그대로 휴지통 후보로 분류됨(승격0/병합0/휴지통6) —
+  설계대로("체크된 항목만" dedup 대상) 정확히 동작함을 확인.
+- **HARV-003 완료(5/6)**. 남은 HARV-006(다른 프로젝트 확장 + 시크릿 배제)은 사용자가 명시적으로
+  좁혀둔 스캔 범위 결정을 재확인해야 착수 가능.
+
 ### M-Harvest HARV-005 완료 — `make harvest-apply` (승격/휴지통, 4/6)
 - 1차 슬라이스(HARV-001·002·004) 완료 직후 사용자 지시로 착수. 사용자가 "필요한 사항들 코덱스랑
   의논해서 진행"이라고 명시적으로 요청 — 로컬에 설치돼 있던 **OpenAI Codex CLI**를

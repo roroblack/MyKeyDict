@@ -58,8 +58,11 @@ harvest:
 
 # M-Harvest(HARV-005): INBOX.md 체크 상태를 실제 notes/에 반영. 체크→승격, 미체크→.trash/harvest/(삭제 아님).
 # 기존 노트와 목적지가 겹치면 절대 덮어쓰지 않고 건너뜀(충돌로 보고). 기본 자동 커밋(harvest-apply: 접두).
+# DEDUP=1(HARV-003, 옵션·sentence-transformers 필요)이면 승격 예정 중 기존 노트와 거의 같은 걸
+# 새로 안 만들고 "재등장"으로 병합한다.
 #   make harvest-apply DRYRUN=1   # 먼저 무엇이 승격/휴지통행인지 미리보기(권장)
 #   make harvest-apply
+#   make harvest-apply DEDUP=1
 #   make harvest-apply NOCOMMIT=1
 harvest-apply:
-	@python scripts/harvest.py --apply $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)
+	@python scripts/harvest.py --apply $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit) $(if $(DEDUP),--dedup)

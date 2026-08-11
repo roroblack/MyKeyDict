@@ -250,6 +250,7 @@ make harvest PROJECT=MyKeyDict SRC=. LIMIT=50   # 처음 실행 시 과거 이�
 
 make harvest-apply DRYRUN=1                     # INBOX.md 체크 반영 미리보기 — 파일 안 옮김
 make harvest-apply                              # 체크→notes/ 승격, 미체크→.trash/harvest/ 이동 + 자동 커밋
+make harvest-apply DEDUP=1                      # 승격 예정 중 기존 노트와 거의 같은 건 "재등장"으로 병합
 ```
 
 - **소스는 읽기 전용**(`git log`만) — 어떤 프로젝트를 가리키든 그 저장소에 아무것도 안 쓴다(I-7).
@@ -258,10 +259,16 @@ make harvest-apply                              # 체크→notes/ 승격, 미체
   옮긴다. 미체크 항목은 삭제가 아니라 `.trash/harvest/`로 이동(git 이력에 남아 되돌릴 수 있음).
   목적지에 이미 같은 이름의 노트가 있으면 **절대 덮어쓰지 않고** 인박스에 그대로 남겨 건너뛴다.
   `make harvest`를 다시 돌려도(재스캔) 이미 해둔 체크는 origin 기준으로 보존된다.
-- **범위**: 커밋 메시지 기반 추출 + 승격/휴지통까지만 구현됐다. 중복 병합(임베딩 유사도)·다른
-  프로젝트로 확장·시크릿 배제는 다음 슬라이스로 명시적으로 미뤄뒀다 — 지금은 **자기 자신(이
-  저장소)으로만 테스트**하는 걸 권장한다(다른 프로젝트를 가리키면 그 커밋 메시지가 그대로 노트가
-  된다).
+- **중복 병합(`DEDUP=1`, 옵션)**: 체크된 항목이 기존 노트와 임베딩(KURE-v1) 유사도로 거의 같으면
+  새 노트를 만들지 않고 기존 노트에 "## 재등장" 한 줄만 덧붙인다(원문·frontmatter는 그대로 보존,
+  같은 origin이 이미 있으면 다시 안 붙임). `sentence-transformers`가 없으면 조용히 건너뛴다
+  (`--enrich`와 같은 원칙, 안 줘도 기본 승격/휴지통 동작은 그대로). **임계값(0.92)은 실측 기반이지만
+  진짜 중복 실사례로 보정한 게 아니라 오탐 위험(서로 다른 사건이 비슷한 문구를 써서 유사도가 높게
+  나오는 경우)의 상한을 보수적으로 잡은 값**이다(`scripts/harvest.py`의 `DEDUP_SIM_THRESHOLD` 주석
+  참조) — 정밀도 우선.
+- **범위**: 커밋 메시지 기반 추출 + 승격/휴지통/중복 병합까지 구현됐다. 다른 프로젝트로 확장·
+  시크릿 배제는 다음 슬라이스로 명시적으로 미뤄뒀다 — 지금은 **자기 자신(이 저장소)으로만
+  테스트**하는 걸 권장한다(다른 프로젝트를 가리키면 그 커밋 메시지가 그대로 노트가 된다).
 
 ## Git 커밋 컨벤션
 
@@ -273,7 +280,7 @@ make harvest-apply                              # 체크→notes/ 승격, 미체
 | `import(deonlv):` | `import(deonlv): 5 notes` |
 | `rollup:` | `rollup: 10 weeks` |
 | `harvest(<project>):` | `harvest(MyKeyDict): 27 candidates` |
-| `harvest-apply:` | `harvest-apply: 3 promoted, 5 trashed` |
+| `harvest-apply:` | `harvest-apply: 3 promoted, 1 merged, 5 trashed` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/*.js`(D3·Three.js 등)는 영속성을 위해 전부 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.
