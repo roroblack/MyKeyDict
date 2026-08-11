@@ -38,6 +38,7 @@ keyword-vault/
 │              └── _index.md  # 주간 롤업(G2, 파생 산출물) — make rollup 으로 생성
 │         └── _inbox/*.md # M-Harvest 스테이징(status:new, 그래프·복습에서 자동 제외)
 ├── .harvest/state.json   # M-Harvest watermark(소스별 마지막 처리 커밋)
+├── .trash/harvest/*.md   # M-Harvest 미승격(harvest-apply 미체크) 보관 — 삭제 아님, git 이력에 남음
 ├── INBOX.md              # M-Harvest 검토 체크리스트 (파생 산출물)
 ├── scripts/
 │   ├── new.py            # 키워드 노트 생성
@@ -50,7 +51,7 @@ keyword-vault/
 │   ├── notegen.py        # M-Import: 추출된 필드 → 노트 파일 생성(idempotent+dedupe)
 │   ├── import_deonlv.py  # M-Import CLI (extract+notegen 오케스트레이션, --enrich 플래그)
 │   ├── enrich.py         # M-Import-AI(옵션): KURE-v1 로컬 임베딩 + x600 Ollama 원격 생성
-│   └── harvest.py        # M-Harvest(1차 슬라이스): git 로그 스캔 → notes/_inbox/ 스테이징
+│   └── harvest.py        # M-Harvest: git 로그 스캔 → notes/_inbox/ 스테이징, --apply로 승격/휴지통
 ├── vendor/d3.min.js      # D3 번들 (git 에 커밋 → 영속성 보장)
 ├── templates/keyword.md
 ├── sources/              # 임포트 소스 체크아웃(clone 대상, .gitignore)
@@ -236,25 +237,31 @@ python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
 - **강등**: 모델·터널·네트워크가 없으면 예외 없이 조용히 Layer 0(규칙 기반) 결과 그대로 진행한다.
   `--enrich` 자체를 안 주면 이 레이어는 아예 관여하지 않는다.
 
-## M-Harvest (워크스페이스 하베스터, 1차 슬라이스)
+## M-Harvest (워크스페이스 하베스터)
 
-다른 개발 프로젝트의 **git 커밋 이력**에서 키워드 후보를 뽑아 `notes/_inbox/`에 스테이징한다. 본
-`notes/`에는 **절대 바로 안 섞인다** — `_inbox/`는 `_`로 시작하는 폴더라 그래프·복습에서 자동으로
-제외된다(같은 관례를 `_index.md`가 이미 씀).
+다른 개발 프로젝트의 **git 커밋 이력**에서 키워드 후보를 뽑아 `notes/_inbox/`에 스테이징하고, 검토
+결과(`INBOX.md` 체크)를 본 `notes/`에 반영한다. 본 `notes/`에는 **절대 바로 안 섞인다** — `_inbox/`는
+`_`로 시작하는 폴더라 그래프·복습에서 자동으로 제외된다(같은 관례를 `_index.md`가 이미 씀).
 
 ```bash
 make harvest PROJECT=MyKeyDict SRC=. DRYRUN=1   # 미리보기 — 파일 안 씀
 make harvest PROJECT=MyKeyDict SRC=.            # 실제 스테이징 + INBOX.md 갱신 + 자동 커밋
 make harvest PROJECT=MyKeyDict SRC=. LIMIT=50   # 처음 실행 시 과거 이력이 너무 많으면 개수 제한
+
+make harvest-apply DRYRUN=1                     # INBOX.md 체크 반영 미리보기 — 파일 안 옮김
+make harvest-apply                              # 체크→notes/ 승격, 미체크→.trash/harvest/ 이동 + 자동 커밋
 ```
 
 - **소스는 읽기 전용**(`git log`만) — 어떤 프로젝트를 가리키든 그 저장소에 아무것도 안 쓴다(I-7).
 - **증분**: `.harvest/state.json`에 프로젝트별 마지막 처리 커밋을 저장 — 재실행하면 새 커밋만 스캔.
-- **검토 필수**: 루트 `INBOX.md`에 프로젝트별 체크리스트가 생긴다. 지금(1차 슬라이스)은 체크해도
-  자동 반영되지 않는다 — `make harvest-apply`(승격/휴지통, 다음 슬라이스)는 아직 없음.
-- **범위**: 이번 슬라이스는 커밋 메시지 기반 추출까지만. 중복 병합(임베딩 유사도)·다른 프로젝트로
-  확장·시크릿 배제는 다음 슬라이스로 명시적으로 미뤄뒀다 — 지금은 **자기 자신(이 저장소)으로만
-  테스트**하는 걸 권장한다(다른 프로젝트를 가리키면 그 커밋 메시지가 그대로 노트가 된다).
+- **검토→반영**: 루트 `INBOX.md`에서 체크한 항목을 `make harvest-apply`가 본 `notes/`(주차 폴더)로
+  옮긴다. 미체크 항목은 삭제가 아니라 `.trash/harvest/`로 이동(git 이력에 남아 되돌릴 수 있음).
+  목적지에 이미 같은 이름의 노트가 있으면 **절대 덮어쓰지 않고** 인박스에 그대로 남겨 건너뛴다.
+  `make harvest`를 다시 돌려도(재스캔) 이미 해둔 체크는 origin 기준으로 보존된다.
+- **범위**: 커밋 메시지 기반 추출 + 승격/휴지통까지만 구현됐다. 중복 병합(임베딩 유사도)·다른
+  프로젝트로 확장·시크릿 배제는 다음 슬라이스로 명시적으로 미뤄뒀다 — 지금은 **자기 자신(이
+  저장소)으로만 테스트**하는 걸 권장한다(다른 프로젝트를 가리키면 그 커밋 메시지가 그대로 노트가
+  된다).
 
 ## Git 커밋 컨벤션
 
@@ -266,6 +273,7 @@ make harvest PROJECT=MyKeyDict SRC=. LIMIT=50   # 처음 실행 시 과거 이�
 | `import(deonlv):` | `import(deonlv): 5 notes` |
 | `rollup:` | `rollup: 10 weeks` |
 | `harvest(<project>):` | `harvest(MyKeyDict): 27 candidates` |
+| `harvest-apply:` | `harvest-apply: 3 promoted, 5 trashed` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/*.js`(D3·Three.js 등)는 영속성을 위해 전부 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.

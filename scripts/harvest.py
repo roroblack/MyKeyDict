@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """
-M-Harvest (G5) — 워크스페이스 개발 활동(git 커밋)을 감지해 키워드 후보를 `notes/_inbox/`에 스테이징.
+M-Harvest (G5) — 워크스페이스 개발 활동(git 커밋)을 감지해 키워드 후보를 `notes/_inbox/`에 스테이징하고,
+사람이 검토한 결과를 본 `notes/`에 반영한다.
 
 1차 슬라이스(HARV-001·002·004, plan_M-Harvest_20260811_1140 §7): 소스 하나(로컬 git 저장소)의
 커밋 로그를 스캔해 term/definition/tags/origin을 뽑고 `notes/_inbox/`에 `status: new`로 쓴다.
 **본 `notes/`에는 절대 안 섞는다**(I-7) — `vault.iter_note_paths()`가 `_`로 시작하는 파일을 이미
-걸러줘서 그래프·복습에서 자동으로 제외된다. 사람이 `INBOX.md` 체크리스트로 승인해야 승격된다
-(`make harvest-apply`, HARV-005 — 다음 슬라이스에서 구현, 이번엔 스테이징까지만).
+걸러줘서 그래프·복습에서 자동으로 제외된다.
+
+2차 슬라이스(HARV-005): `--apply`로 `INBOX.md` 체크 상태를 반영한다. 체크된 항목은
+`notegen.note_path()`(주차 폴더)로 승격, 미체크 항목은 `.trash/harvest/`로 이동(삭제 아님,
+git 이력에 남아 되돌릴 수 있음). 목적지가 이미 있으면 절대 덮어쓰지 않고 충돌로 건너뛴다.
+`make harvest`를 다시 돌려도 기존 체크 상태는 origin 기준으로 보존된다.
 
 소스는 **읽기 전용**(`git log`만) — 절대 수정하지 않는다(I-7). watermark(`.harvest/state.json`)로
 증분 처리한다(I-8) — 재실행 시 새 커밋만 스캔.
 
-이 모듈이 다루는 "소스"와 "목적지"는 이번 1차 슬라이스에서 우연히 같은 저장소(MyKeyDict 자신,
+이 모듈이 다루는 "소스"와 "목적지"는 이번 슬라이스에서 우연히 같은 저장소(MyKeyDict 자신,
 사용자 지시로 축소된 테스트 범위)일 수 있지만 개념적으로는 분리돼 있다: 소스로서는 `git log`만
-읽고, 목적지로서는 `notes/_inbox/`·`INBOX.md`·`.harvest/state.json`에만 쓴다.
+읽고, 목적지로서는 `notes/`·`notes/_inbox/`·`INBOX.md`·`.harvest/state.json`·`.trash/harvest/`에만 쓴다.
 """
 import re
 import sys
@@ -35,9 +40,12 @@ NOTES = ROOT / "notes"
 INBOX_DIR = NOTES / "_inbox"
 STATE_FILE = ROOT / ".harvest" / "state.json"
 INBOX_MD = ROOT / "INBOX.md"
+TRASH_DIR = ROOT / ".trash" / "harvest"
 
 # Conventional Commits 형식: "type(scope): subject" 또는 "type: subject"
 CONVENTIONAL_RE = re.compile(r"^(\w+)(?:\(([^)]+)\))?:\s*(.+)$")
+# render_inbox_md()가 쓰는 체크리스트 줄 형식과 정확히 맞물려야 한다("- [ ] [[term]] — tags, date (origin)").
+CHECKBOX_RE = re.compile(r"^- \[([ xX])\] \[\[(.+?)\]\] — .+ \(([^()]+)\)\s*$")
 
 COMMIT_SEP = "\x1e"  # 레코드 구분자 — 커밋 메시지에 나올 일 없는 제어문자
 FIELD_SEP = "\x1f"
@@ -182,22 +190,177 @@ def write_inbox(posts, inbox_dir=INBOX_DIR):
     return written, plan
 
 
-def render_inbox_md(entries_by_project):
-    """{project: [(term, tags, origin, created), ...]} -> INBOX.md 내용. 체크리스트, 프로젝트별 그룹."""
+def render_inbox_md(entries_by_project, checked_origins=None):
+    """{project: [(term, tags, origin, created), ...]} -> INBOX.md 내용. 체크리스트, 프로젝트별 그룹.
+
+    checked_origins: {origin: True} — 이전 INBOX.md에서 이미 체크된 항목을 유지하려면 넘긴다
+    (parse_inbox_checklist() 결과). 안 주면 전부 미체크로 새로 생성(기존 동작, 하위호환).
+    """
+    checked_origins = checked_origins or {}
     lines = ["# INBOX — M-Harvest 검토 대기",
              "",
-             "> 자동 생성된 파생 문서입니다. 체크한 항목만 `make harvest-apply`(다음 슬라이스, "
-             "HARV-005)로 본 notes/에 승격됩니다. 지금은 체크해도 자동 반영되지 않습니다 — "
-             "검토 흔적을 남기는 용도입니다.",
+             "> 자동 생성된 파생 문서입니다. 체크한 항목을 `make harvest-apply`로 본 notes/에 "
+             "승격합니다. 미체크 항목은 `.trash/harvest/`로 옮겨집니다(삭제 아님, 되돌릴 수 있음). "
+             "이 파일을 다시 만들 때(`make harvest`) 기존 체크 상태는 origin 기준으로 보존됩니다.",
              ""]
     for project in sorted(entries_by_project):
         entries = entries_by_project[project]
         lines.append(f"## {project} ({len(entries)}개)")
         for term, tags, origin, created in entries:
             tag_str = ", ".join(tags)
-            lines.append(f"- [ ] [[{term}]] — {tag_str}, {created} ({origin})")
+            mark = "x" if checked_origins.get(origin) else " "
+            lines.append(f"- [{mark}] [[{term}]] — {tag_str}, {created} ({origin})")
         lines.append("")
     return "\n".join(lines)
+
+
+def parse_inbox_checklist(inbox_md=INBOX_MD):
+    """기존 INBOX.md를 읽어 {origin: checked_bool} 맵을 만든다. 파일 없으면 빈 dict.
+
+    origin(`project@sha`)을 안정적 식별자로 쓴다 — term은 여러 프로젝트/커밋에서 같은 문자열이
+    나올 수 있어 매핑 키로 부적합하다.
+    """
+    path = Path(inbox_md)
+    if not path.exists():
+        return {}
+    checked = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = CHECKBOX_RE.match(line)
+        if m:
+            checked[m.group(3)] = m.group(1).lower() == "x"
+    return checked
+
+
+def _scan_inbox_entries(inbox_dir=INBOX_DIR):
+    """inbox_dir의 status:new 노트를 훑어 {project: [(term, tags, origin, created), ...]}로 묶는다."""
+    entries_by_project = {}
+    for p in sorted(Path(inbox_dir).glob("*.md")):
+        split = V.split_frontmatter(p.read_text(encoding="utf-8"))
+        if split is None:
+            continue
+        meta = yaml.safe_load(split[0]) or {}
+        if meta.get("status") != "new":
+            continue
+        origin = meta.get("origin", "")
+        proj = origin.split("@")[0] if "@" in origin else meta.get("source", "?")
+        entries_by_project.setdefault(proj, []).append(
+            (meta.get("term", ""), meta.get("tags", []), origin, meta.get("created", "")))
+    return entries_by_project
+
+
+def regen_inbox_md(inbox_dir=INBOX_DIR, inbox_md=INBOX_MD):
+    """INBOX.md를 inbox_dir 전체 기준으로 다시 쓴다. 기존 체크 상태는 origin 기준으로 보존(H-4)."""
+    checked = parse_inbox_checklist(inbox_md)
+    entries_by_project = _scan_inbox_entries(inbox_dir)
+    Path(inbox_md).write_text(render_inbox_md(entries_by_project, checked), encoding="utf-8")
+    return sum(len(v) for v in entries_by_project.values())
+
+
+def _strip_status(raw):
+    """인박스 노트 원문에서 frontmatter의 status 필드만 제거(승격 시 "검토 대기" 표시 해제).
+
+    본문(정의/연결)과 나머지 메타(term/tags/origin/source 등)는 그대로 둔다 — 승격은 "옮기기"이지
+    "다시 만들기"가 아니라서 승격 전 내용을 최대한 보존한다.
+    """
+    split = V.split_frontmatter(raw)
+    meta = yaml.safe_load(split[0]) or {}
+    meta.pop("status", None)
+    fm = yaml.safe_dump(meta, allow_unicode=True, sort_keys=False, default_flow_style=False).strip()
+    return f"---\n{fm}\n---\n{split[1]}"
+
+
+def plan_apply(inbox_dir=INBOX_DIR, inbox_md=INBOX_MD, notes_dir=None, trash_dir=None):
+    """INBOX.md 체크 상태 기준으로 승격/휴지통 대상을 결정한다(파일 I/O 없음, plan_inbox()와 같은 이유).
+
+    체크된 항목 -> notes/의 정식 위치(notegen.note_path, 주차 폴더)로 승격 예정. 목적지가 이미
+    있으면(다른 경로로 이미 승격됐거나 우연히 같은 slug의 기존 노트가 있으면) **절대 덮어쓰지
+    않고** 충돌로 분류해 인박스에 그대로 남긴다.
+    미체크 항목 -> `.trash/harvest/`로 이동 예정(삭제 아님). 거기에도 이미 같은 이름이 있으면
+    마찬가지로 충돌 처리(둘 다 보존, 아무것도 안 건드림).
+
+    반환: {"promote": [(src, dest, raw), ...], "trash": [(src, dest), ...], "conflicts": [(src, dest), ...]}
+    """
+    notes_dir = notes_dir or NOTES
+    trash_dir = trash_dir or TRASH_DIR
+    checked = parse_inbox_checklist(inbox_md)
+    promote, trash, conflicts = [], [], []
+    for p in sorted(Path(inbox_dir).glob("*.md")):
+        raw = p.read_text(encoding="utf-8")
+        split = V.split_frontmatter(raw)
+        if split is None:
+            continue
+        meta = yaml.safe_load(split[0]) or {}
+        if meta.get("status") != "new" or not meta.get("term") or not meta.get("created"):
+            continue
+        origin = meta.get("origin", "")
+        if checked.get(origin):
+            dest = G.note_path(meta, notes_dir)
+            if dest.exists():
+                conflicts.append((p, dest))
+            else:
+                promote.append((p, dest, raw))
+        else:
+            dest = Path(trash_dir) / p.name
+            if dest.exists():
+                conflicts.append((p, dest))
+            else:
+                trash.append((p, dest))
+    return {"promote": promote, "trash": trash, "conflicts": conflicts}
+
+
+def do_apply(inbox_dir=INBOX_DIR, inbox_md=INBOX_MD, notes_dir=None, trash_dir=None):
+    """plan_apply() 대로 실제 파일을 옮긴다. 반환: (promoted, trashed, conflicts) — 각각 (src, dest) 목록."""
+    plan = plan_apply(inbox_dir, inbox_md, notes_dir, trash_dir)
+    promoted, trashed = [], []
+    for src, dest, raw in plan["promote"]:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(_strip_status(raw), encoding="utf-8")
+        src.unlink()
+        promoted.append((src, dest))
+    for src, dest in plan["trash"]:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dest)
+        trashed.append((src, dest))
+    return promoted, trashed, plan["conflicts"]
+
+
+def main_apply():
+    """`--apply`(HARV-005): INBOX.md 체크 상태를 실제 notes/에 반영. 체크→승격, 미체크→휴지통.
+
+    스테이징(harvest())과 별도 커밋 접두어(`harvest-apply:`)를 쓴다 — 승격만 되돌리거나
+    스테이징만 되돌리기 쉽게 하려는 설계(integration_overview §3.2 G5).
+    """
+    dry_run = "--dry-run" in sys.argv
+    do_commit = "--no-commit" not in sys.argv
+
+    plan = plan_apply(INBOX_DIR, INBOX_MD, NOTES, TRASH_DIR)
+    print(f"[harvest-apply] 승격 대상 {len(plan['promote'])} / 휴지통 대상 {len(plan['trash'])} / "
+          f"충돌(건너뜀) {len(plan['conflicts'])}")
+    for src, dest, _ in plan["promote"]:
+        print(f"  [승격] {src.relative_to(ROOT)} -> {dest.relative_to(ROOT)}")
+    for src, dest in plan["trash"]:
+        print(f"  [휴지통] {src.relative_to(ROOT)} -> {dest.relative_to(ROOT)}")
+    for src, dest in plan["conflicts"]:
+        print(f"  [충돌 — 건너뜀] {src.relative_to(ROOT)} (목적지 이미 있음: {dest.relative_to(ROOT)})",
+              file=sys.stderr)
+
+    if dry_run:
+        return
+    if not plan["promote"] and not plan["trash"]:
+        print("[harvest-apply] 처리할 항목 없음(모두 충돌이거나 인박스가 비어있음).")
+        return
+
+    promoted, trashed, _ = do_apply(INBOX_DIR, INBOX_MD, NOTES, TRASH_DIR)
+    total = regen_inbox_md(INBOX_DIR, INBOX_MD)
+    print(f"[harvest-apply] 완료 — 승격 {len(promoted)} / 휴지통 {len(trashed)}. "
+          f"{INBOX_MD.relative_to(ROOT)} 갱신됨(남은 대기 {total}건).")
+
+    rel_paths = [p.relative_to(ROOT) for pair in promoted for p in pair]
+    rel_paths += [p.relative_to(ROOT) for pair in trashed for p in pair]
+    rel_paths += [INBOX_MD.relative_to(ROOT)]
+    if commit(rel_paths, f"harvest-apply: {len(promoted)} promoted, {len(trashed)} trashed",
+              enabled=do_commit):
+        print("  커밋됨.")
 
 
 def main():
@@ -208,11 +371,16 @@ def main():
                 return sys.argv[i + 1]
         return default
 
+    if "--apply" in sys.argv:
+        main_apply()
+        return
+
     project = arg("--project")
     src = arg("--src")
     if not project or not src:
         sys.exit('사용법: python scripts/harvest.py --project <이름> --src <로컬 git 저장소 경로> '
-                  '[--limit N] [--dry-run] [--no-commit]')
+                  '[--limit N] [--dry-run] [--no-commit]\n'
+                  '       python scripts/harvest.py --apply [--dry-run] [--no-commit]  (HARV-005)')
     src_path = Path(src)
     if not (src_path / ".git").exists():
         sys.exit(f"git 저장소 아님: {src_path}")
@@ -242,21 +410,11 @@ def main():
           f"(이미 있음 {len(plan['skipped_exists'])}, slug충돌 {len(plan['skipped_dup'])})")
 
     # INBOX.md는 이번 소스뿐 아니라 인박스 전체(_inbox/*.md)를 다시 훑어서 항상 최신 상태로 재생성한다
-    # — stats.py의 _index.md와 같은 이유로 파생 산출물은 매번 덮어쓴다.
-    entries_by_project = {}
-    for p in sorted(INBOX_DIR.glob("*.md")):
-        split = V.split_frontmatter(p.read_text(encoding="utf-8"))
-        if split is None:
-            continue
-        meta = yaml.safe_load(split[0]) or {}
-        if meta.get("status") != "new":
-            continue
-        origin = meta.get("origin", "")
-        proj = origin.split("@")[0] if "@" in origin else meta.get("source", "?")
-        entries_by_project.setdefault(proj, []).append(
-            (meta.get("term", ""), meta.get("tags", []), origin, meta.get("created", "")))
-    INBOX_MD.write_text(render_inbox_md(entries_by_project), encoding="utf-8")
-    print(f"[harvest] {INBOX_MD.relative_to(ROOT)} 갱신됨 ({sum(len(v) for v in entries_by_project.values())}건).")
+    # — stats.py의 _index.md와 같은 이유로 파생 산출물은 매번 덮어쓴다. 기존 체크 상태는 origin
+    # 기준으로 보존한다(HARV-005) — 안 그러면 harvest-apply 전에 make harvest를 다시 돌렸을 때
+    # 사람이 이미 체크해둔 항목이 전부 미체크로 리셋돼버린다.
+    total = regen_inbox_md(INBOX_DIR, INBOX_MD)
+    print(f"[harvest] {INBOX_MD.relative_to(ROOT)} 갱신됨 ({total}건).")
 
     if new_last_commit:
         state[project] = {"last_commit": new_last_commit}

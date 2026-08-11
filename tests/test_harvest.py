@@ -255,6 +255,176 @@ def test_main_exits_when_missing_required_args(monkeypatch):
         pass
 
 
+# ── parse_inbox_checklist / render_inbox_md 체크 상태 보존 (HARV-005) ────
+def test_parse_inbox_checklist_reads_checked_and_unchecked(tmp_path):
+    md = ("# INBOX\n\n## p (2개)\n"
+          "- [x] [[term one]] — feat, 2026-08-11 (p@abc1234)\n"
+          "- [ ] [[term two]] — fix, 2026-08-11 (p@def5678)\n")
+    path = tmp_path / "INBOX.md"
+    path.write_text(md, encoding="utf-8")
+    checked = HV.parse_inbox_checklist(path)
+    assert checked == {"p@abc1234": True, "p@def5678": False}
+
+
+def test_parse_inbox_checklist_missing_file_returns_empty(tmp_path):
+    assert HV.parse_inbox_checklist(tmp_path / "nope.md") == {}
+
+
+def test_render_inbox_md_preserves_checked_origin():
+    entries = {"p": [("term one", ["feat"], "p@abc1234", "2026-08-11")]}
+    md = HV.render_inbox_md(entries, checked_origins={"p@abc1234": True})
+    assert "- [x] [[term one]]" in md
+
+
+def test_regen_inbox_md_preserves_prior_check_across_rerun(tmp_path):
+    repo, _ = _make_repo(tmp_path, ["feat: alpha", "feat: beta"])
+    posts, _ = HV.collect("p", repo)
+    inbox = tmp_path / "inbox"
+    inbox_md = tmp_path / "INBOX.md"
+    HV.write_inbox(posts, inbox)
+    HV.regen_inbox_md(inbox, inbox_md)
+    # 사람이 alpha만 체크했다고 가정
+    content = inbox_md.read_text(encoding="utf-8")
+    content = content.replace("- [ ] [[alpha]]", "- [x] [[alpha]]")
+    inbox_md.write_text(content, encoding="utf-8")
+    # make harvest 재실행 시나리오 — INBOX.md를 처음부터 다시 만들어도 체크가 살아있어야 함
+    HV.regen_inbox_md(inbox, inbox_md)
+    after = inbox_md.read_text(encoding="utf-8")
+    assert "- [x] [[alpha]]" in after
+    assert "- [ ] [[beta]]" in after
+
+
+# ── plan_apply / do_apply (HARV-005: 체크→승격, 미체크→휴지통) ──────────
+def _apply_setup(tmp_path, commits, checked_terms):
+    """합성 저장소 커밋 -> 인박스 생성 -> checked_terms만 INBOX.md에서 체크 ->
+    (inbox_dir, inbox_md, notes_dir, trash_dir) — 전부 tmp_path 아래, 실 프로젝트 경로 절대 안 씀
+    (HARV-005 구현 중 TRASH_DIR을 전역으로만 참조해 실제 .trash/harvest/에 테스트 파일이 새는 사고가
+    있었음 — 이후 plan_apply/do_apply가 trash_dir을 명시 인자로 받도록 고치고, 테스트도 항상
+    tmp_path 하위 trash_dir을 명시로 넘기도록 통일)."""
+    repo, _ = _make_repo(tmp_path, commits)
+    posts, _ = HV.collect("p", repo)
+    inbox = tmp_path / "notes" / "_inbox"
+    inbox_md = tmp_path / "INBOX.md"
+    notes_dir = tmp_path / "notes"
+    trash_dir = tmp_path / ".trash" / "harvest"
+    HV.write_inbox(posts, inbox)
+    HV.regen_inbox_md(inbox, inbox_md)
+    content = inbox_md.read_text(encoding="utf-8")
+    for term in checked_terms:
+        content = content.replace(f"- [ ] [[{term}]]", f"- [x] [[{term}]]")
+    inbox_md.write_text(content, encoding="utf-8")
+    return inbox, inbox_md, notes_dir, trash_dir
+
+
+def test_plan_apply_splits_checked_into_promote_unchecked_into_trash(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha", "feat: beta"], ["alpha"])
+    plan = HV.plan_apply(inbox, inbox_md, notes_dir, trash_dir)
+    assert len(plan["promote"]) == 1 and plan["promote"][0][0].stem == "alpha"
+    assert len(plan["trash"]) == 1 and plan["trash"][0][0].stem == "beta"
+    assert plan["conflicts"] == []
+    assert plan["trash"][0][1] == trash_dir / "beta.md"  # 명시로 넘긴 trash_dir 아래로만 계획됨
+
+
+def test_do_apply_promotes_to_note_path_and_strips_status(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha"], ["alpha"])
+    promoted, trashed, conflicts = HV.do_apply(inbox, inbox_md, notes_dir, trash_dir)
+    assert len(promoted) == 1 and trashed == [] and conflicts == []
+    src, dest = promoted[0]
+    assert not src.exists()
+    assert dest.exists()
+    assert notes_dir in dest.parents
+    meta, _ = _parse_fm(dest.read_text(encoding="utf-8"))
+    assert "status" not in meta
+    assert meta["term"] == "alpha"
+    assert meta["origin"].startswith("p@")
+
+
+def test_do_apply_trashes_unchecked_not_deletes(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha"], [])
+    promoted, trashed, conflicts = HV.do_apply(inbox, inbox_md, notes_dir, trash_dir)
+    assert promoted == [] and conflicts == []
+    src, dest = trashed[0]
+    assert not src.exists()
+    assert dest.exists()
+    assert dest == trash_dir / "alpha.md"  # 명시로 넘긴 trash_dir로만 이동(실 프로젝트 경로 아님)
+    meta, _ = _parse_fm(dest.read_text(encoding="utf-8"))
+    assert meta["status"] == "new"  # 휴지통행은 내용 그대로 보존(승격 아님)
+
+
+def test_plan_apply_never_overwrites_existing_note(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha"], ["alpha"])
+    plan = HV.plan_apply(inbox, inbox_md, notes_dir, trash_dir)
+    dest = plan["promote"][0][1]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("이미 있던 진짜 노트 — 절대 덮어쓰면 안 됨", encoding="utf-8")
+    plan2 = HV.plan_apply(inbox, inbox_md, notes_dir, trash_dir)
+    assert plan2["promote"] == []
+    assert len(plan2["conflicts"]) == 1 and plan2["conflicts"][0][0].stem == "alpha"
+    assert dest.read_text(encoding="utf-8") == "이미 있던 진짜 노트 — 절대 덮어쓰면 안 됨"
+
+
+def test_do_apply_conflict_leaves_inbox_note_untouched(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha"], ["alpha"])
+    plan = HV.plan_apply(inbox, inbox_md, notes_dir, trash_dir)
+    dest = plan["promote"][0][1]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("이미 있던 진짜 노트", encoding="utf-8")
+    src_before = (inbox / "alpha.md").read_text(encoding="utf-8")
+    promoted, trashed, conflicts = HV.do_apply(inbox, inbox_md, notes_dir, trash_dir)
+    assert promoted == [] and trashed == []
+    assert len(conflicts) == 1
+    assert (inbox / "alpha.md").read_text(encoding="utf-8") == src_before  # 그대로 남음
+    assert dest.read_text(encoding="utf-8") == "이미 있던 진짜 노트"  # 덮어쓰기 안 됨
+
+
+def test_do_apply_idempotent_rerun_after_apply_is_noop(tmp_path):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha", "fix: beta"], ["alpha"])
+    HV.do_apply(inbox, inbox_md, notes_dir, trash_dir)
+    HV.regen_inbox_md(inbox, inbox_md)
+    plan2 = HV.plan_apply(inbox, inbox_md, notes_dir, trash_dir)
+    # alpha는 이미 옮겨져 인박스에 없고, beta(미체크)도 이미 휴지통으로 옮겨져 없음 -> 재실행은 전부 빈 목록
+    assert plan2 == {"promote": [], "trash": [], "conflicts": []}
+
+
+def test_main_apply_dry_run_moves_nothing(tmp_path, monkeypatch):
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha"], ["alpha"])
+    monkeypatch.setattr(HV, "ROOT", tmp_path)
+    monkeypatch.setattr(HV, "INBOX_DIR", inbox)
+    monkeypatch.setattr(HV, "INBOX_MD", inbox_md)
+    monkeypatch.setattr(HV, "NOTES", notes_dir)
+    monkeypatch.setattr(HV, "TRASH_DIR", trash_dir)
+    monkeypatch.setattr(sys, "argv", ["prog", "--apply", "--dry-run", "--no-commit"])
+    HV.main()
+    assert (inbox / "alpha.md").exists()  # dry-run이라 아직 안 옮겨짐
+
+
+def test_main_apply_real_run_moves_files_and_regenerates_inbox_md(tmp_path, monkeypatch):
+    """--apply(커밋 없이)로 실제 파일 이동 + INBOX.md 재생성까지 CLI 경로로 검증.
+
+    commit()은 명시 root= 없이 호출되면 commit.py 자체의 ROOT(실 프로젝트 경로)를 기본으로 쓴다
+    (이 프로젝트 전 스크립트가 공유하는 기존 관례 — new.py/review.py/stats.py/import_deonlv.py도
+    전부 동일). 그래서 실제 커밋이 일어나는 경로는 이 테스트처럼 HV.ROOT만 tmp_path로 몽키패치한
+    상태에서 시험하면 안 된다 — commit.py는 여전히 진짜 프로젝트 루트를 봐서 실제 저장소에 git add를
+    시도하게 된다(다른 CLI 테스트들이 전부 `--no-commit`을 쓰는 이유와 같음). commit() 자체의 동작은
+    tests/test_commit.py가 root=tmp_path를 명시로 넘겨 별도로 검증한다.
+    """
+    inbox, inbox_md, notes_dir, trash_dir = _apply_setup(tmp_path, ["feat: alpha", "fix: beta"], ["alpha"])
+    monkeypatch.setattr(HV, "ROOT", tmp_path)
+    monkeypatch.setattr(HV, "INBOX_DIR", inbox)
+    monkeypatch.setattr(HV, "INBOX_MD", inbox_md)
+    monkeypatch.setattr(HV, "NOTES", notes_dir)
+    monkeypatch.setattr(HV, "TRASH_DIR", trash_dir)
+
+    monkeypatch.setattr(sys, "argv", ["prog", "--apply", "--no-commit"])
+    HV.main()
+    assert not (inbox / "alpha.md").exists()
+    assert not (inbox / "beta.md").exists()
+    assert (notes_dir / "2026" / "W33" / "alpha.md").exists()
+    assert (trash_dir / "beta.md").exists()
+    md = inbox_md.read_text(encoding="utf-8")
+    assert "[[alpha]]" not in md and "[[beta]]" not in md  # 둘 다 처리 완료 -> 대기 목록에서 빠짐
+
+
 # ── 소스는 읽기 전용 — git 저장소에 어떤 흔적도 안 남긴다(I-7) ──────
 def test_scan_source_does_not_modify_source_repo(tmp_path):
     repo, shas = _make_repo(tmp_path, ["feat: a", "fix: b"])

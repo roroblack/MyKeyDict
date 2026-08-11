@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch rollup harvest
+.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -55,3 +55,11 @@ import-fetch:
 #   make harvest PROJECT=MyKeyDict SRC=. LIMIT=50 NOCOMMIT=1
 harvest:
 	@python scripts/harvest.py --project "$(PROJECT)" --src "$(SRC)" $(if $(LIMIT),--limit $(LIMIT)) $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)
+
+# M-Harvest(HARV-005): INBOX.md 체크 상태를 실제 notes/에 반영. 체크→승격, 미체크→.trash/harvest/(삭제 아님).
+# 기존 노트와 목적지가 겹치면 절대 덮어쓰지 않고 건너뜀(충돌로 보고). 기본 자동 커밋(harvest-apply: 접두).
+#   make harvest-apply DRYRUN=1   # 먼저 무엇이 승격/휴지통행인지 미리보기(권장)
+#   make harvest-apply
+#   make harvest-apply NOCOMMIT=1
+harvest-apply:
+	@python scripts/harvest.py --apply $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)

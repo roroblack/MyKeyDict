@@ -7,6 +7,46 @@
 
 ## 2026-08-11
 
+### M-Harvest HARV-005 완료 — `make harvest-apply` (승격/휴지통, 4/6)
+- 1차 슬라이스(HARV-001·002·004) 완료 직후 사용자 지시로 착수. 사용자가 "필요한 사항들 코덱스랑
+  의논해서 진행"이라고 명시적으로 요청 — 로컬에 설치돼 있던 **OpenAI Codex CLI**를
+  `codex exec -s read-only`(읽기 전용 샌드박스)로 실행해 현재 코드·보고서를 읽게 하고 다음 슬라이스
+  우선순위·설계 리스크를 자문받았다. Codex의 권고(`HARV-005 → HARV-003 → HARV-006` 순서, 안정
+  식별자로 매핑·목적지 존재 시 무조건 건너뜀·삭제 대신 `.trash/` 격리·idempotent 재실행)가 사전에
+  검토하던 방향과 일치해 그대로 채택했다.
+- **신규**: `harvest.py`에 `--apply` 추가. `parse_inbox_checklist()`(INBOX.md의 체크 상태를 origin
+  기준으로 파싱 — term이 아니라 origin을 식별자로 쓴 이유는 같은 term이 여러 프로젝트/커밋에서
+  나올 수 있어서), `plan_apply()`/`do_apply()`(체크된 항목은 `notegen.note_path()`로 승격하되
+  목적지가 이미 있으면 **절대 덮어쓰지 않고 충돌로 건너뜀**, 미체크는 `.trash/harvest/`로 이동 —
+  삭제 아님, git 이력에 남아 되돌릴 수 있음), `regen_inbox_md()`(INBOX.md를 다시 만들 때 기존 체크
+  상태를 origin 기준으로 보존 — 안 그러면 apply 전에 `make harvest`를 한 번 더 돌렸을 때 이미 해둔
+  체크가 리셋돼버림, 이 문제는 Codex 자문에서도 지적됐다). Makefile `harvest-apply` 타깃, README
+  §M-Harvest·커밋 컨벤션 표 갱신. 단위 테스트 12케이스 추가(승격/휴지통 분리, 충돌 시 무변경 보존,
+  idempotent 재실행, CLI `--apply --dry-run`/`--no-commit`).
+- **실행 중 실버그 1건 발견·수정**(H-1, HARV-004의 `write_inbox(posts)` 기본인자 버그와 정확히 같은
+  패턴): `plan_apply`/`do_apply`가 `inbox_dir`/`notes_dir`는 인자로 받게 해놓고 `TRASH_DIR`만
+  모듈 전역으로 직접 참조했다. 테스트가 `HV.ROOT`만 몽키패치하고 `TRASH_DIR`은 안 바꾼 상태에서
+  돌리자 **실제 이 프로젝트의 `.trash/harvest/`에 테스트 파일(`alpha.md`/`beta.md`)이 실제로 쓰이는
+  사고**로 이어짐 — `find .trash -type f`로 즉시 발견해 삭제(git 비추적이라 정리만으로 충분),
+  `trash_dir`을 명시 인자로 받도록 고치고 모든 테스트가 tmp_path 하위 경로만 쓰도록 재정비했다.
+- **부수적으로 확인한 위험**: `--apply`(커밋 포함) 경로를 CLI 레벨에서 직접 테스트하려다,
+  `commit()`이 `root=` 없이 호출되면 `commit.py` 자신의 ROOT(실 프로젝트 경로)를 기본값으로 쓴다는
+  걸 재확인했다 — `HV.ROOT`를 몽키패치해도 `commit.py`의 ROOT는 안 바뀌어 실제로는 진짜 저장소에
+  `git add`를 시도하게 된다(이번엔 경로가 안 맞아 안전하게 실패했지만, 우연히 겹쳤다면 진짜 커밋이
+  생겼을 수 있다). 조사해보니 이건 이 프로젝트의 모든 스크립트(new/review/stats/import_deonlv)가
+  공유하는 기존 관례라 harvest.py만 바꾸지 않고, 다른 CLI 테스트들과 동일하게 `--no-commit`으로
+  우회했다 — `commit()` 자체는 `tests/test_commit.py`가 `root=tmp_path` 명시로 이미 안전하게
+  검증 중임을 확인.
+- **실 인박스로 dry-run 검증(H-1)**: `python scripts/harvest.py --apply --dry-run` → 실제 28건
+  (승격 0 / 휴지통 28 / 충돌 0) — 지금까지 아무도 `INBOX.md`를 체크한 적이 없어 전량이 휴지통행으로
+  계획됨을 확인, 설계대로 정확히 동작한다.
+- pytest **139 passed**(127+12). 폴백/하드코딩: 없음.
+- **실제 실행(비-dry-run)은 보류**: dry-run 결과대로면 실행 시 인박스 28건 전량이 `.trash/`로
+  옮겨진다 — 삭제는 아니지만 사람이 아직 하나도 검토하지 않은 상태에서 실제 프로젝트를 크게 바꾸는
+  조치라 사용자 확인 없이 진행하지 않았다.
+- 보고서 2종: [report_20260811_1247.md](docs/reports/report_20260811_1247.md)(+easy).
+- **HARV-005 완료(4/6)**. 남은 HARV-003(중복 병합)·HARV-006(다른 프로젝트 확장)은 다음 슬라이스.
+
 ### M-Harvest 1차 슬라이스 완료 — 워크스페이스 하베스터 (HARV-001·002·004, 3/6)
 - 사용자 지시("M-Harvest 진행해줘")로 착수. 착수 전 상위 `test_workspace/`를 실사 조사하니 실제
   프로젝트 17개(git 4·비git 13)가 있었고, 일부 이름이 민감해 보였다(`ssh_setting`,
