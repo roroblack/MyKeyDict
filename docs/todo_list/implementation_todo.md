@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M4`(영속성·릴리스 마무리) 착수 — 사용자 지시 |
-| Active plan | (plan_M4 없음 — 남은 task 3개, 계획서 생략하고 바로 진행) |
-| Next task | `M4-002` — 오프라인 영속성 검증(graph.html/graph-3d.html 단독 열기) |
-| Current status | `DOING` (M4) — M4-001만 완료(1/4) |
+| Active phase | **`M4` `DONE`**(4/4) — 원래 계획된 M0~M4 마일스톤 큐 전체 완료 |
+| Active plan | (plan_M4 없음 — task 3개라 계획서 생략) |
+| Next task | 없음 — 다음 마일스톤 선택 대기(M-Harvest 또는 보류 중인 마이그레이션) |
+| Current status | `DONE` (M4). 보고서 2종 [report_20260811_1105.md](../reports/report_20260811_1105.md)(+easy) |
 | Last updated | 2026-08-10 |
 
 ---
@@ -49,7 +49,7 @@ Update rules:
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DONE` | 4/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
-| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 없음, task 3개라 생략) | `DOING` | 3/4 |
+| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 없음, task 3개라 생략) | `DONE` | 4/4 |
 
 ---
 
@@ -171,7 +171,7 @@ Hard fences:
 | `M4-001` | `DONE` | 루트 `git init` + 초기 커밋 컨벤션 정립 | 2026-07-03 완료(M1로 당겨옴). main 브랜치, 초기커밋 c164bac, vendor 커밋·dist/prototype gitignore |
 | `M4-002` | `DONE` | 오프라인 영속성 검증(graph.html 단독 열기) | 2026-08-11. "인터넷 차단"보다 더 엄격한 방법으로 확인: 실 vault(73노트)로 재빌드 후 브라우저 네트워크 모니터링으로 2D/3D 둘 다 열어봄 — **실제 네트워크 요청 0건**(2D는 자기 자신 file:// 로드 1건뿐, 3D는 그마저도 0건), 그러면서 페이지는 완전히 정상 렌더링(3D는 노드73/연결141/연체48까지 JS로 실제 상태 확인). 정적 grep으로도 교차검증: 빌드된 HTML의 `https://` 문자열은 전부 SVG XML 네임스페이스거나 벤더 코드 안의 저작권/citation 주석뿐, `<script src=`/`<link href=`로 실제 로드를 시도하는 게 하나도 없음 확인 |
 | `M4-003` | `DONE` | README 최종화 + 사용 시나리오 문서 | 2026-08-11. 전체 재검토 중 실제 부정확한 서술 발견·수정: "CDN·인터넷·vendor 폴더 불필요"가 실제로는 `vendor/`가 존재하고 D3·Three.js 번들을 커밋해서 쓰는 것과 모순 — 정확한 서술로 교체. **누락된 M3(빈도 시각화) 섹션 추가**(구현은 됐는데 README에 한 번도 안 적혀 있었음). §사용 시나리오(설치→new→build→review→rollup→선택:import→선택:enrich) 신설 |
-| `M4-004` | `DOING` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 진행 중 |
+| `M4-004` | `DONE` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 2026-08-11. 보고서 2종: [report_20260811_1105.md](../reports/report_20260811_1105.md)(+easy) — M4뿐 아니라 원래 계획된 M0~M4 큐 전체 완료를 표기(M-Import·M-Import-AI 부가 마일스톤 포함). 실측 현황: 노트73(수기8+임포트65), 커밋25(GitHub push 완료), pytest 98 passed. 세션 전체에서 발견·수정한 실버그 5건을 표로 색인 정리 |
 
 ---
 
@@ -211,3 +211,4 @@ Hard fences:
 | 2026-08-10 (M-Import-AI 1~3) | Claude | **IMPAI-001~003 `DONE`**(M-Import-AI 3/4). 사용자 지시로 착수, 계획서 작성 전 환경 재조사(A-4/A-5): 이 머신 GPU 없음 → 사용자 지시로 SSH 서버 `x600`(RTX 4070 SUPER 12GB) 확인, Ollama+`gemma4:e4b`(9.6GB) 이미 준비돼 있음 발견. [plan_M-Import-AI_20260810_1752.md](../plans/plan_M-Import-AI_20260810_1752.md) 작성(SSH 터널 아키텍처, UTF-8 인코딩 함정, `/api/chat` 필수 등 실측 근거 D-AI-1~6). `scripts/enrich.py`(`EmbedProvider`/`LLMProvider`) + `import_deonlv.py`(`apply_layer1_embed`/`apply_layer2_llm`, `--enrich embed\|llm\|both`) + `notegen.py`(`aliases`/`ai_links` 지원) 신규·확장. **임계값을 실측으로 보정**: 범주분류를 최근접이웃→centroid로 바꿈(실측 중 오분류 발견, plan §3b), `CATEGORY_SIM_THRESHOLD=0.55`·`LINK_SIM_THRESHOLD=0.7`(둘 다 실제 유사도 분포 육안검증 후 확정). **실 65글 전체 실행**: 범주추론 10건·자동링크 25건·term축약 65건(slug충돌 0). **품질 관찰(A-5, 숨기지 않음)**: 축약 결과 대부분 양호하나 1건 생성 아티팩트 발견("결정트리"→"결정트"로 잘림) — I-6(생성 LLM은 검토 후 커밋)이 정확히 이런 경우를 위한 안전장치임을 실증. **미해결**: 이미 임포트된 실 65노트에 적용하려면 term 변경에 따른 파일명 변경을 다루는 "마이그레이션" 코드가 새로 필요(지금은 신규 임포트 경로만 있음) — 사용자 확인 대기. pytest **98 passed**(83+15). 다음 `IMPAI-004`(A/B 비교 범위 결정+문서화+보고서). |
 | 2026-08-10 (마이그레이션 보류) | Claude | 사용자 지시로 "기존 실 65노트 소급 적용"은 **보류** — 착수하지 않고 계획서만 작성: [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md)(rename+backlink 갱신+커밋 격리 등 착수 전 확인할 것 목록 포함). `TODO.md`에 보류 항목으로 기록. 코드 변경 없음. |
 | 2026-08-11 (IMPAI-004) | Claude | **IMPAI-004 `DONE` — M-Import-AI 마일스톤 전체 `DONE`(4/4)**. 사용자 지시로 착수. **실 A/B**: KURE-v1 vs BGE-M3(원 리서치 명시 폴백 후보)를 실 65글로 비교 — threshold 0.55 통과 10/13 vs 11/13이지만 13건 중 12건 동일 범주 선택, 유일한 차이는 판별 불가능한 경계 사례 1건. **KURE-v1 기본값 유지** 결정(이미 검증됨·명확한 이득 없음, plan §3c). Qwen3-Embedding은 로컬 미캐시+한계효용 낮음으로 범위 밖 명시. `sentence-transformers` 의존성을 RULE §5.2 기준으로 정당화하는 [fallback_20260811_1039.md](../reports/fallback_20260811_1039.md) 작성 + `requirements-ai.txt` 분리(핵심 설치 dependency-0 유지) — 코드는 이미 지연 임포트로 격리돼 있었음을 확인(문서만 따라잡음). README §M-Import-AI 신설(설치·`--enrich` 플래그·SSH 터널·강제 no-commit 설명), Makefile `ENRICH=` 변수. pytest **98 passed**(변화 없음, 순수 문서화). 보고서 2종: [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy). **M-Import-AI 완료** — 다음 마일스톤(M-Harvest/M4 마무리)은 사용자 선택 대기. 보류 중인 마이그레이션 계획은 [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md) 참조. |
+| 2026-08-11 (M4) | Claude | **M4 `DONE`(4/4) — 원래 계획된 M0~M4 마일스톤 큐 전체 완료**. 사용자 지시로 착수(M-Harvest 대신 가벼운 쪽 선택). **M4-002**: "인터넷 차단" 대신 더 엄격한 방법 — 실 vault(73노트)로 재빌드해 브라우저 네트워크 모니터링으로 2D/3D 열어봄, 실제 요청 0건(2D는 자기자신 로드 1건뿐, 3D는 0건) 확인하면서 3D는 JS로 노드73/엣지141/연체48까지 정상 렌더링 재확인. 정적 grep 교차검증도 병행(빌드된 HTML의 `https://` 문자열 전부가 SVG 네임스페이스거나 벤더코드 저작권 주석뿐, 실제 `<script src=`/`<link href=` 없음). **M4-003**: README 전체 재검토 중 실제 모순 발견·수정("vendor 폴더 불필요"가 vendor/ 폴더의 실제 존재·용도와 모순) + 그동안 누락됐던 M3(빈도 시각화) 섹션 신설 + §사용 시나리오(설치→일상 흐름→선택:import→선택:enrich) 신설. **M4-004**: 보고서 2종 — M4뿐 아니라 원래 M0~M4 큐 전체 완료 + 부가 마일스톤(M-Import·M-Import-AI) 현황을 함께 표기, 세션 전체에서 발견한 실버그 5건을 표로 색인. pytest 98 그대로(문서화). 다음 마일스톤(M-Harvest/보류 마이그레이션)은 사용자 선택 대기. |

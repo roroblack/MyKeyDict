@@ -49,11 +49,15 @@
 - [x] **M-Import-AI 완료(IMPAI-004)**: 실 A/B로 KURE-v1 vs BGE-M3 비교 — 13건 중 12건 동일 결과라
   **KURE-v1 기본값 유지**. `requirements-ai.txt` 분리 + `fallback_20260811_1039.md`(RULE §5 근거) +
   README §M-Import-AI. pytest 98 그대로. 보고서: [report_20260811_1043.md](docs/reports/report_20260811_1043.md)(+easy) ✅
+- [x] **M4 완료 — 원래 계획된 M0~M4 마일스톤 큐 전체 마감**: 오프라인 영속성을 네트워크 모니터링으로
+  실제 확인(요청 0건, R0-5 실증). README 재검토 중 실제 모순("vendor 폴더 불필요") + 누락된 M3
+  섹션 발견·수정, §사용 시나리오 신설. 보고서: [report_20260811_1105.md](docs/reports/report_20260811_1105.md)(+easy) ✅
 
 ## 지금 할 일 (Now)
 
-- [ ] 다음 마일스톤 선택 대기 — 후보: M-Harvest(워크스페이스 하베스터) / M4 마무리(영속성·릴리스
-  검증, 현재 1/4). 사용자 결정 필요.
+- [ ] 다음 마일스톤 선택 대기 — 후보: M-Harvest(워크스페이스 하베스터, 신규 큰 기능) / 보류 중인
+  마이그레이션([plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md)).
+  사용자 결정 필요.
 - [ ] **[보류, 사용자 지시로 나중에]** 기존 임포트 실 65노트에 M-Import-AI 보강(범주·링크·term축약)
   소급 적용 — 계획서만 작성해둠, 착수는 나중에:
   [plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md).
@@ -100,5 +104,5 @@
 ### M3 — 빈도 시각화(G3) ✅ 완료
 - [x] `build.py` 인라인 워드클라우드/빈도 패널 (외부 도구 0) ✅
 
-### M4 — 영속성·릴리스
-- [ ] 루트 `git init` + 오프라인 graph.html 열림 검증 + README 최종화
+### M4 — 영속성·릴리스 ✅ 완료
+- [x] 루트 `git init` + 오프라인 graph.html 열림 검증(네트워크 모니터링으로 실증) + README 최종화 ✅
