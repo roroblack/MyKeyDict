@@ -5,6 +5,40 @@
 
 ---
 
+## 2026-08-11
+
+### M-Import-AI 완료 — IMPAI-004: BGE-M3 A/B 비교 + 의존성 문서화 (마일스톤 4/4)
+- 사용자 지시("IMPAI-004 진행해줘")로 착수. `enrich.py`의 `EmbedProvider`가 이미 임의 모델명을
+  받도록 설계돼 있어(`EmbedProvider(model_name=...)`) 새 코드 없이 바로 A/B 가능했다.
+- **실 A/B(H-1)**: 이 머신에 이미 캐시된 한국어 임베딩 모델들(`ko-sroberta-multitask`,
+  `snowflake-arctic-embed-l-v2.0-ko`)이 있었지만 원 리서치가 명시적으로 지목한 후보가 아니라 범위에서
+  뺐다. 원 리서치(`report_20260701_1046.md`)의 **폴백 후보 BGE-M3**를 새로 받아(2.3GB) 실 65글로
+  비교: `CATEGORY_SIM_THRESHOLD=0.55` 기준 KURE-v1 10/13 통과, BGE-M3 11/13 통과. 하지만 **13건 중
+  12건은 두 모델이 완전히 같은 범주를 선택**했다 — 유일한 차이("승승장구몰 AI 커머스 에이전트 통합
+  캡스톤": KURE-v1은 회고, BGE-M3는 일자)는 제목만으론 어느 쪽이 맞는지 판별할 근거가 없는 진짜
+  경계 사례였다.
+- **결정**: **KURE-v1을 기본값으로 유지**한다. 12/13이 사실상 동일한 결과라 BGE-M3가 명확히 더
+  낫다는 증거가 없고, KURE-v1은 이미 IMPAI-001~003에서 검증까지 끝났고 한국어 특화 모델로 원
+  리서치의 1순위 추천이었다 — 바꿀 명확한 이유가 없으면 안 바꾼다(H-6). Qwen3-Embedding(원 리서치의
+  "도전자")과의 비교는 **하지 않았다** — 로컬에 캐시돼 있지 않았고, BGE-M3 비교로 "모델 선택이 결과를
+  크게 안 바꾼다"는 결론을 이미 얻어 추가 비교의 한계효용이 낮다고 판단(A-4, 범위 밖임을 명시).
+- **의존성 문서화**: `sentence-transformers`(+전이 의존성 torch/numpy)가 RULE §5.2의 허용 기준
+  3가지(구조적으로 대체 불가·없으면 진행 불가·영향범위 좁고 제거경로 분명)를 모두 충족함을
+  [fallback_20260811_1039.md](docs/reports/fallback_20260811_1039.md)로 문서화. `requirements-ai.txt`
+  신설(핵심 `requirements.txt`와 분리 — 기본 설치는 여전히 pyyaml 하나뿐, dependency-0 유지). 실제
+  코드(`enrich.py`/`import_deonlv.py`)를 다시 확인해보니 이미 지연 임포트(`--enrich` 안 쓰면 절대
+  안 불림)로 올바르게 격리돼 있었다 — 문서가 코드를 뒤늦게 따라잡은 것뿐, 코드 수정은 없었다.
+- **README**: §M-Import-AI 신설(설치법·`--enrich embed|llm|both`·SSH 터널 설정법·Layer 2가 term을
+  바꾸면 자동 커밋이 강제로 꺼진다는 것 설명). `Makefile`의 `import` 타깃에 `ENRICH=` 변수 추가.
+  폴더 구조 다이어그램·의존성 절 갱신.
+- pytest **98 passed**(변화 없음 — 이번 작업은 순수 문서화, 코드 변경 없음). 폴백/하드코딩: **있음**
+  → `fallback_20260811_1039.md` 참조(§5.4).
+- 보고서 2종: [report_20260811_1043.md](docs/reports/report_20260811_1043.md)(+easy).
+- **M-Import-AI 마일스톤(IMPAI-001~004) 전체 `DONE`.** 다음 마일스톤은 사용자 선택 대기(M-Harvest/
+  M4 마무리). 보류 중인 작업: 기존 임포트 실 65노트에 보강 소급 적용(계획서만 작성,
+  [plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md)
+  참조, 착수는 사용자 지시 대기).
+
 ## 2026-08-06
 
 ### `scripts/vault.py` 신설 — build/review/stats 파싱 중복 3벌 통합

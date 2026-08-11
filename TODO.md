@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-08-10
+> Last updated: 2026-08-11
 
 ---
 
@@ -46,10 +46,14 @@
   Windows 셸 UTF-8 mojibake, 최근접이웃 오분류→centroid로 교체). 생성 결과에서 잘림 아티팩트 1건
   발견해 "생성 LLM은 검토 후 커밋" 규칙(강제 no-commit)이 실제로 필요함을 실증. pytest 98 passed.
   상세: [HISTORY.md](HISTORY.md) 2026-08-10 ✅
+- [x] **M-Import-AI 완료(IMPAI-004)**: 실 A/B로 KURE-v1 vs BGE-M3 비교 — 13건 중 12건 동일 결과라
+  **KURE-v1 기본값 유지**. `requirements-ai.txt` 분리 + `fallback_20260811_1039.md`(RULE §5 근거) +
+  README §M-Import-AI. pytest 98 그대로. 보고서: [report_20260811_1043.md](docs/reports/report_20260811_1043.md)(+easy) ✅
 
 ## 지금 할 일 (Now)
 
-- [ ] `IMPAI-004`(A/B 비교 범위 결정 + 의존성/인프라 문서화 + 보고서 2종) — M-Import-AI 마무리.
+- [ ] 다음 마일스톤 선택 대기 — 후보: M-Harvest(워크스페이스 하베스터) / M4 마무리(영속성·릴리스
+  검증, 현재 1/4). 사용자 결정 필요.
 - [ ] **[보류, 사용자 지시로 나중에]** 기존 임포트 실 65노트에 M-Import-AI 보강(범주·링크·term축약)
   소급 적용 — 계획서만 작성해둠, 착수는 나중에:
   [plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md).
@@ -76,11 +80,11 @@
 - [x] `import_deonlv.py` CLI + `make import` + graph 범주 필터 확인 ✅
 - [x] 검증 + 보고서 2종 + 트래커/HISTORY — 실제 65글 임포트, pytest 59 passed ✅
 
-### M-Import-AI — 로컬 모델 보강 (옵션, x600 GPU서버 연동)
+### M-Import-AI — 로컬 모델 보강 (옵션, x600 GPU서버 연동) ✅ 완료
 - [x] provider 인터페이스 + `--enrich embed|llm` (모델 없으면 강등) ✅
 - [x] Layer 1 임베딩(KURE-v1): 범주 자동분류(centroid) + 자동 링크 — 실 65글로 검증 ✅
 - [x] Layer 2 생성(Gemma 4 E4B, x600 Ollama): term 축약 (검토 후 커밋, 강제 no-commit 구현) ✅
-- [ ] 소규모 모델 비교(BGE-M3 등) + 의존성/인프라 문서화 + 보고서 2종 (IMPAI-004)
+- [x] 소규모 모델 비교(BGE-M3, 실 A/B — KURE-v1 유지 결정) + 의존성/인프라 문서화 + 보고서 2종 ✅
 
 ### M-Harvest — 워크스페이스 하베스터 (G5, 별도 볼트 레포에 지속 업데이트)
 - [ ] 소스 스캐너 + 변경 감지 (git 증분 + non-git 파일 폴백, watermark)

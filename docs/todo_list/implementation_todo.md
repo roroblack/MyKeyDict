@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M-Import-AI`(로컬 모델 보강) 착수 — 사용자 지시 |
-| Active plan | `docs/plans/plan_M-Import-AI_20260810_1752.md` |
-| Next task | `IMPAI-004` — A/B 비교 범위 결정 + 의존성 문서화 + 보고서 2종 (마일스톤 마무리) |
-| Current status | `DOING` (M-Import-AI). IMPAI-001~003 완료, 실 65글로 검증(범주추론10·자동링크25·term축약65, slug충돌0). **미결정 사항**: 이미 임포트된 실 65노트에 보강을 적용할지(term 변경→파일명도 바뀌어 "마이그레이션" 코드가 새로 필요, 지금은 "신규 임포트" 경로만 있음) 사용자 확인 대기 |
+| Active phase | **`M-Import-AI` `DONE`**(4/4) — 다음 마일스톤 미정(M-Harvest/M4 마무리 후보) |
+| Active plan | `docs/plans/plan_M-Import-AI_20260810_1752.md` (완료) |
+| Next task | 없음 — 다음 마일스톤 선택 대기. (보류 항목: [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md) — 착수는 사용자 지시 대기) |
+| Current status | `DONE` (M-Import-AI) — IMPAI-001~004 완료, 실 65글로 전부 검증. 보고서 2종 [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy) |
 | Last updated | 2026-08-10 |
 
 ---
@@ -47,7 +47,7 @@ Update rules:
 | `M2` | G2 주간 롤업(`_index.md`) | `plan_M2_20260810_1514.md` | `DONE` | 4/4 |
 | `M3` | G3 빈도 시각화/워드클라우드 | `plan_M3_20260810_1632.md` | `DONE` | 4/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
-| `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DOING` | 3/4 |
+| `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DONE` | 4/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
 | `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `DOING` | 1/4 |
 
@@ -147,7 +147,7 @@ Hard fences:
 | `IMPAI-001` | `DONE` | Extractor provider 인터페이스 + `--enrich embed|llm` 플래그 | 2026-08-10. `scripts/enrich.py` 신규: `EmbedProvider`(KURE-v1, 로컬 CPU)·`LLMProvider`(x600 Ollama `/api/chat`, SSH 터널 경유) — 둘 다 모델/네트워크 없으면 예외 없이 `available()=False`+강등. 단위 11케이스(모킹, 모델 로드 실패·헬스체크 실패·UTF-8 인코딩 회귀 포함) + **실데이터**: 실제 KURE-v1로 임베딩(관련 글 유사도 0.547 > 무관 글 0.393, 정상 순서) + 실제 x600 Ollama로 term 축약 2건 확인(둘 다 정확하고 짧은 한국어 키워드 반환). 실행 중 발견: `/api/generate`는 이 `gemma4:e4b` 태그의 커스텀 Modelfile(`TEMPLATE {{ .Prompt }}`) 때문에 지시를 무시함 → `/api/chat`만 사용(D-AI-5). `curl -d`로 한글을 셸 보간하면 Windows 콘솔 코드페이지에 mojibake돼 모델이 완전히 엉뚱한 답을 함 → Python에서 `json.dumps(...).encode("utf-8")`로 직접 바디 생성(D-AI-4, 회귀 테스트로 잠금). pytest **83 passed**(72+11) |
 | `IMPAI-002` | `DONE` | Layer 1 임베딩(KURE-v1): 범주 자동분류 + 관련 키워드 자동 `[[링크]]` (실데이터로 Qwen3-Embedding·BGE-M3와 A/B) | 2026-08-10. `import_deonlv.apply_layer1_embed()` 신규. **최근접이웃 → centroid로 전환**(실측 중 "NAVER 뉴스 카테고리 분류"가 최근접이웃 방식에서 회고로 오분류되는 걸 발견, centroid로 바꾸니 정확히 일자로 분류됨 — plan §3b). 임계값도 실측(`CATEGORY_SIM_THRESHOLD=0.55`, `LINK_SIM_THRESHOLD=0.7` — 0.71+ 상위20 육안검증 전부 정확, 0.60~0.61대 61쌍은 태반이 억지매칭이라 보수적으로 잡음). `notegen.build_links()`가 `ai_links` 필드를 topic 링크와 병합하도록 확장(하위호환). 단위 9케이스(가짜 provider) + **실데이터**: 실 65글로 범주추론 10건·자동링크 25건, slug충돌 0. A/B는 시간상 KURE-v1 결과가 이미 실측으로 충분히 검증돼 BGE-M3/Qwen3-Embedding 비교는 IMPAI-004로 미룸(명시) |
 | `IMPAI-003` | `DONE` | Layer 2 생성(Gemma 4 E4B, 옵션): term 축약 + 정의 초안(+이미지 캡션 가능) | 2026-08-10. `import_deonlv.apply_layer2_llm()` 신규 — `shorten_term()`으로 term 교체, 원제목은 `aliases`로 보존(`notegen.render_note()`가 하드코딩됐던 `aliases:[]`를 `post.get("aliases")`로 고침). **생성 LLM이 뭔가 바꾸면 `main()`이 `do_commit`을 강제로 끔**(I-6, 회귀 테스트로 잠금). 단위 4케이스 + **실데이터**: 실 65글 전부 축약 성공, slug충돌 0(장황한 제목 예: "0520 학습 노트: numpy — 수치 데이터의 표준 컨테이너" → "numpy-수치-데이터-배열-컨테이너") — M3에서 남겨둔 term 장황성 문제를 실제로 해결 |
-| `IMPAI-004` | `TODO` | 소규모 모델 비교(H-1) + 의존성 격리 문서화(§5) + 보고서 2종 + TODO/트래커/HISTORY | DeonLv 샘플로 후보 비교 후 채택 |
+| `IMPAI-004` | `DONE` | 소규모 모델 비교(H-1) + 의존성 격리 문서화(§5) + 보고서 2종 + TODO/트래커/HISTORY | 2026-08-11. 실 65글로 **KURE-v1 vs BGE-M3 A/B**(plan §3c): threshold 0.55 통과 KURE-v1 10/13·BGE-M3 11/13, 하지만 13건 중 12건 동일 범주 선택 — 유일한 차이는 판별 불가능한 경계 사례 1건. **KURE-v1 기본값 유지**(이미 검증됨·한국어 특화·교체해도 명확한 이득 없음). Qwen3-Embedding은 로컬 미캐시+한계효용 낮음으로 범위 밖 명시(A-4). `requirements-ai.txt` 신설(핵심 설치와 분리) + `fallback_20260811_1039.md`(RULE §5.2 3기준 충족 근거) + README §M-Import-AI(설치·SSH 터널·강제 no-commit 안내) + Makefile `ENRICH=` 변수. pytest 98 그대로(문서화 작업, 코드 변경 없음). 보고서 2종: [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy) |
 
 ### M-Harvest — Workspace Harvester (G5)  *(상세는 plan_M-Harvest에서 확정)*
 
@@ -210,3 +210,4 @@ Hard fences:
 | 2026-08-10 (실버그) | Claude | **3D 그래프 실버그 발견·수정**: 사용자가 실제 브라우저에서 `graph-3d.html`을 열어보니 안 뜬다고 보고(M3 보고서가 "프리뷰 도구 한계로 추정"이라 적은 것과 달리 진짜 문제였음). 근본 원인: `vendor/three.min.js`는 THREE 코어만 있고 `THREE.Timer`(애드온)가 없는데 `vendor/3d-force-graph.min.js`가 "외부 THREE 있으면 무조건 그걸 씀" 로직이라 불완전한 조합에 속아 `Ak.Timer is not a constructor`로 죽음 → `ForceGraph3D` 자체가 정의 안 됨. `vendor/*.js`는 M1(2026-07-03)부터 안 바뀌었고 M1 HISTORY엔 3D를 "생성 확인"만 했지 "열어서 확인"한 기록이 없어 **처음부터 한 번도 렌더링된 적 없었을 가능성**(A-4, 단정 안 함). `build.py`에 `THREE_TIMER_POLYFILL` 추가(계약은 벤더 코드 실제 호출부에서 grep해 추출, 추측 아님). 재빌드 후 브라우저에서 `THREE.Timer`/`ForceGraph3D` 정상 정의·canvas+WebGL 컨텍스트 생성·M3 빈도패널도 3D에서 정상 동작 확인. `tests/test_build.py` 신규 3케이스(순서 회귀 잠금). pytest **72 passed**(69+3). 커밋 `0a20f1e`. |
 | 2026-08-10 (M-Import-AI 1~3) | Claude | **IMPAI-001~003 `DONE`**(M-Import-AI 3/4). 사용자 지시로 착수, 계획서 작성 전 환경 재조사(A-4/A-5): 이 머신 GPU 없음 → 사용자 지시로 SSH 서버 `x600`(RTX 4070 SUPER 12GB) 확인, Ollama+`gemma4:e4b`(9.6GB) 이미 준비돼 있음 발견. [plan_M-Import-AI_20260810_1752.md](../plans/plan_M-Import-AI_20260810_1752.md) 작성(SSH 터널 아키텍처, UTF-8 인코딩 함정, `/api/chat` 필수 등 실측 근거 D-AI-1~6). `scripts/enrich.py`(`EmbedProvider`/`LLMProvider`) + `import_deonlv.py`(`apply_layer1_embed`/`apply_layer2_llm`, `--enrich embed\|llm\|both`) + `notegen.py`(`aliases`/`ai_links` 지원) 신규·확장. **임계값을 실측으로 보정**: 범주분류를 최근접이웃→centroid로 바꿈(실측 중 오분류 발견, plan §3b), `CATEGORY_SIM_THRESHOLD=0.55`·`LINK_SIM_THRESHOLD=0.7`(둘 다 실제 유사도 분포 육안검증 후 확정). **실 65글 전체 실행**: 범주추론 10건·자동링크 25건·term축약 65건(slug충돌 0). **품질 관찰(A-5, 숨기지 않음)**: 축약 결과 대부분 양호하나 1건 생성 아티팩트 발견("결정트리"→"결정트"로 잘림) — I-6(생성 LLM은 검토 후 커밋)이 정확히 이런 경우를 위한 안전장치임을 실증. **미해결**: 이미 임포트된 실 65노트에 적용하려면 term 변경에 따른 파일명 변경을 다루는 "마이그레이션" 코드가 새로 필요(지금은 신규 임포트 경로만 있음) — 사용자 확인 대기. pytest **98 passed**(83+15). 다음 `IMPAI-004`(A/B 비교 범위 결정+문서화+보고서). |
 | 2026-08-10 (마이그레이션 보류) | Claude | 사용자 지시로 "기존 실 65노트 소급 적용"은 **보류** — 착수하지 않고 계획서만 작성: [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md)(rename+backlink 갱신+커밋 격리 등 착수 전 확인할 것 목록 포함). `TODO.md`에 보류 항목으로 기록. 코드 변경 없음. |
+| 2026-08-11 (IMPAI-004) | Claude | **IMPAI-004 `DONE` — M-Import-AI 마일스톤 전체 `DONE`(4/4)**. 사용자 지시로 착수. **실 A/B**: KURE-v1 vs BGE-M3(원 리서치 명시 폴백 후보)를 실 65글로 비교 — threshold 0.55 통과 10/13 vs 11/13이지만 13건 중 12건 동일 범주 선택, 유일한 차이는 판별 불가능한 경계 사례 1건. **KURE-v1 기본값 유지** 결정(이미 검증됨·명확한 이득 없음, plan §3c). Qwen3-Embedding은 로컬 미캐시+한계효용 낮음으로 범위 밖 명시. `sentence-transformers` 의존성을 RULE §5.2 기준으로 정당화하는 [fallback_20260811_1039.md](../reports/fallback_20260811_1039.md) 작성 + `requirements-ai.txt` 분리(핵심 설치 dependency-0 유지) — 코드는 이미 지연 임포트로 격리돼 있었음을 확인(문서만 따라잡음). README §M-Import-AI 신설(설치·`--enrich` 플래그·SSH 터널·강제 no-commit 설명), Makefile `ENRICH=` 변수. pytest **98 passed**(변화 없음, 순수 문서화). 보고서 2종: [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy). **M-Import-AI 완료** — 다음 마일스톤(M-Harvest/M4 마무리)은 사용자 선택 대기. 보류 중인 마이그레이션 계획은 [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md) 참조. |
