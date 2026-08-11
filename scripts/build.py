@@ -305,7 +305,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div id="app">
   <svg id="graph"></svg>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><a href="graph-3d.html">3D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -352,7 +352,11 @@ function dueColor(d){
 }
 const svg=d3.select("#graph").attr("viewBox",[0,0,W,H]);
 const g=svg.append("g");
-svg.call(d3.zoom().scaleExtent([0.3,4]).on("zoom",e=>g.attr("transform",e.transform)));
+// 최소 줌 0.3은 노드가 늘면서 실제 레이아웃 스케일(수천 단위)보다 훨씬 작아서 아무리 축소해도
+// 전체가 안 보이는 문제가 있었다(2026-08-11 사용자 실사용 보고로 발견). 넉넉하게 낮춘다 +
+// "전체보기" 버튼(fitToView)이 실제 노드 좌표로 정확히 맞춰준다.
+const zoomBehavior=d3.zoom().scaleExtent([0.05,4]).on("zoom",e=>g.attr("transform",e.transform));
+svg.call(zoomBehavior);
 const sim=d3.forceSimulation(DATA.nodes)
   .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(95).strength(.55))
   .force("charge",d3.forceManyBody().strength(-300))
@@ -376,6 +380,18 @@ sim.on("tick",()=>{
 document.getElementById("s-n").textContent=DATA.nodes.length;
 document.getElementById("s-e").textContent=DATA.links.length;
 document.getElementById("s-o").textContent=DATA.nodes.filter(n=>n.due!==null&&n.due<0).length;
+
+// "전체보기" — 현재 노드 좌표(시뮬레이션이 이미 배치한 실제 위치)로 정확히 맞춰서 한 번에 전부 보여준다.
+function fitToView(){
+  const xs=DATA.nodes.map(n=>n.x), ys=DATA.nodes.map(n=>n.y);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const pad=60;
+  const w=Math.max(1,x1-x0+pad*2), h=Math.max(1,y1-y0+pad*2);
+  const scale=Math.max(0.02,Math.min(W/w,H/h,4));
+  const tx=W/2-scale*(x0+x1)/2, ty=H/2-scale*(y0+y1)/2;
+  svg.call(zoomBehavior.transform, d3.zoomIdentity.translate(tx,ty).scale(scale));
+}
+document.getElementById("fitBtn").onclick=fitToView;
 
 const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
 const tf=document.getElementById("tagfilters");
@@ -713,7 +729,13 @@ tags.forEach(t=>{
 });
 
 function focusNode(node){
-  const dist=90;
+  // 시야 거리를 그래프 전체 스케일에 비례하게 계산한다. 고정값(예전 dist=90)은 실제 force-layout
+  // 좌표 스케일(수백~수천 단위)보다 훨씬 작아서, 클릭하면 카메라가 노드 바로 코앞까지 붙어버리는
+  // 문제가 있었다(2026-08-11 사용자 실사용 보고로 발견 — "확대 너무 심하게 됨"). 실측: 노드 원점
+  // 거리 평균의 35%가 그 노드의 실제 연결 수(degree)와 얼추 맞는 개수의 이웃을 시야에 담아준다.
+  const hypots=DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0)).filter(h=>h>0);
+  const avgScale=hypots.length?hypots.reduce((a,b)=>a+b,0)/hypots.length:200;
+  const dist=Math.max(80,avgScale*0.35);
   const r=1+dist/Math.hypot(node.x||1,node.y||1,node.z||1);
   Graph.cameraPosition({x:(node.x||0)*r,y:(node.y||0)*r,z:(node.z||0)*r}, node, 1000);
 }
