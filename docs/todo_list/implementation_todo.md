@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | `M-Harvest`(워크스페이스 하베스터, HARV-005 승격/휴지통) 완료 — 사용자 지시 |
+| Active phase | `M-Harvest`(워크스페이스 하베스터) 5/6에서 **세션 중단** — 사용자 지시("여기서 멈춤") |
 | Active plan | `docs/plans/plan_M-Harvest_20260811_1140.md` |
-| Next task | `HARV-006`(다른 프로젝트 확장 + 시크릿 배제) — 사용자 재확인 필요, 또는 실 인박스 신규 6건 리뷰 |
-| Current status | `DOING` (M-Harvest) — HARV-001·002·004·005·003 `DONE`(5/6). 남은 HARV-006만 다음 슬라이스. 실 인박스에 새 하베스트 실행분 6건 대기 중(체크 안 됨) |
+| Next task | `HARV-006`(다른 프로젝트 확장 + 시크릿 배제, 스캔범위 재확인 필요) — 다음 세션. 실 인박스 신규 6건도 그대로 보류(리뷰/휴지통 처리 안 함) |
+| Current status | `DOING` (M-Harvest) — HARV-001·002·003·004·005 `DONE`(5/6). HARV-006만 남음. 코드 커밋 완료(`e4a44b9`까지), GitHub push는 미실행(사용자 확인 대기) |
 | Last updated | 2026-08-11 |
 
 ---
