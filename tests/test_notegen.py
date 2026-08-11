@@ -103,6 +103,19 @@ def test_render_note_omits_url_when_absent():
     assert "url" not in meta
 
 
+# ── render_note: status 전달(M-Harvest HARV-004 — 인박스 스테이징 표시) ──
+def test_render_note_includes_status_when_present():
+    post = _post("A", "ml", status="new")
+    meta, _ = _parse(G.render_note(post, []))
+    assert meta["status"] == "new"
+
+
+def test_render_note_omits_status_when_absent():
+    post = _post("A", "ml")  # status 없음 — 기존(M-Import) 호출부는 전부 이 경로
+    meta, _ = _parse(G.render_note(post, []))
+    assert "status" not in meta
+
+
 # ── render_note: aliases 전달(M-Import-AI IMPAI-003 — term 축약 시 원제목 보존) ──
 def test_render_note_passes_through_aliases():
     post = _post("짧은term", "ml", aliases=["원래 길었던 제목 전체"])

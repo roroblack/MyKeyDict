@@ -36,6 +36,9 @@ Obsidian 은 closed-source(상업 라이선스 보유)다. 그래서 경계를 �
 keyword-vault/
 ├── notes/2026/W26/*.md   # 연/주 단위 키워드 노트
 │              └── _index.md  # 주간 롤업(G2, 파생 산출물) — make rollup 으로 생성
+│         └── _inbox/*.md # M-Harvest 스테이징(status:new, 그래프·복습에서 자동 제외)
+├── .harvest/state.json   # M-Harvest watermark(소스별 마지막 처리 커밋)
+├── INBOX.md              # M-Harvest 검토 체크리스트 (파생 산출물)
 ├── scripts/
 │   ├── new.py            # 키워드 노트 생성
 │   ├── build.py          # 단일 HTML 그래프 빌드 (D3 인라인)
@@ -46,7 +49,8 @@ keyword-vault/
 │   ├── extract.py        # M-Import: DeonLv 글/index.html → 필드 추출 (의존성 0)
 │   ├── notegen.py        # M-Import: 추출된 필드 → 노트 파일 생성(idempotent+dedupe)
 │   ├── import_deonlv.py  # M-Import CLI (extract+notegen 오케스트레이션, --enrich 플래그)
-│   └── enrich.py         # M-Import-AI(옵션): KURE-v1 로컬 임베딩 + x600 Ollama 원격 생성
+│   ├── enrich.py         # M-Import-AI(옵션): KURE-v1 로컬 임베딩 + x600 Ollama 원격 생성
+│   └── harvest.py        # M-Harvest(1차 슬라이스): git 로그 스캔 → notes/_inbox/ 스테이징
 ├── vendor/d3.min.js      # D3 번들 (git 에 커밋 → 영속성 보장)
 ├── templates/keyword.md
 ├── sources/              # 임포트 소스 체크아웃(clone 대상, .gitignore)
@@ -232,6 +236,26 @@ python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
 - **강등**: 모델·터널·네트워크가 없으면 예외 없이 조용히 Layer 0(규칙 기반) 결과 그대로 진행한다.
   `--enrich` 자체를 안 주면 이 레이어는 아예 관여하지 않는다.
 
+## M-Harvest (워크스페이스 하베스터, 1차 슬라이스)
+
+다른 개발 프로젝트의 **git 커밋 이력**에서 키워드 후보를 뽑아 `notes/_inbox/`에 스테이징한다. 본
+`notes/`에는 **절대 바로 안 섞인다** — `_inbox/`는 `_`로 시작하는 폴더라 그래프·복습에서 자동으로
+제외된다(같은 관례를 `_index.md`가 이미 씀).
+
+```bash
+make harvest PROJECT=MyKeyDict SRC=. DRYRUN=1   # 미리보기 — 파일 안 씀
+make harvest PROJECT=MyKeyDict SRC=.            # 실제 스테이징 + INBOX.md 갱신 + 자동 커밋
+make harvest PROJECT=MyKeyDict SRC=. LIMIT=50   # 처음 실행 시 과거 이력이 너무 많으면 개수 제한
+```
+
+- **소스는 읽기 전용**(`git log`만) — 어떤 프로젝트를 가리키든 그 저장소에 아무것도 안 쓴다(I-7).
+- **증분**: `.harvest/state.json`에 프로젝트별 마지막 처리 커밋을 저장 — 재실행하면 새 커밋만 스캔.
+- **검토 필수**: 루트 `INBOX.md`에 프로젝트별 체크리스트가 생긴다. 지금(1차 슬라이스)은 체크해도
+  자동 반영되지 않는다 — `make harvest-apply`(승격/휴지통, 다음 슬라이스)는 아직 없음.
+- **범위**: 이번 슬라이스는 커밋 메시지 기반 추출까지만. 중복 병합(임베딩 유사도)·다른 프로젝트로
+  확장·시크릿 배제는 다음 슬라이스로 명시적으로 미뤄뒀다 — 지금은 **자기 자신(이 저장소)으로만
+  테스트**하는 걸 권장한다(다른 프로젝트를 가리키면 그 커밋 메시지가 그대로 노트가 된다).
+
 ## Git 커밋 컨벤션
 
 | prefix | 예 |
@@ -241,6 +265,7 @@ python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
 | `review:` | `review: 5 cards` |
 | `import(deonlv):` | `import(deonlv): 5 notes` |
 | `rollup:` | `rollup: 10 weeks` |
+| `harvest(<project>):` | `harvest(MyKeyDict): 27 candidates` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/*.js`(D3·Three.js 등)는 영속성을 위해 전부 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.

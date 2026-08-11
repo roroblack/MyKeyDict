@@ -18,6 +18,7 @@ extract.py(IMP-001/002)가 이미 뽑아낸 글 dict들을 받아 `notes/YYYY/Wn
         "url": str or None,       # provenance: 원본 URL (없으면 frontmatter에 안 씀)
         "aliases": [str, ...],    # 옵션(M-Import-AI IMPAI-003) — 예: LLM이 term을 축약했을 때 원제목 보존
         "ai_links": [str, ...],   # 옵션(M-Import-AI IMPAI-002) — topic 달라도 임베딩 유사도로 찾은 링크
+        "status": str,            # 옵션(M-Harvest HARV-004) — "new"면 인박스 스테이징 표시. 없으면 생략
     }
 
 핵심 계약(plan §5-6, H-7):
@@ -87,6 +88,8 @@ def render_note(post, links):
     }
     if post.get("url"):
         meta["url"] = post["url"]
+    if post.get("status"):
+        meta["status"] = post["status"]
     fm = yaml.safe_dump(meta, allow_unicode=True, sort_keys=False,
                         default_flow_style=False).strip()
     links_body = "\n".join(f"- [[{l}]]" for l in links) if links else "- (같은 주제 글 없음)"

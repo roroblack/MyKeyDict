@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | **`M4` `DONE`**(4/4) — 원래 계획된 M0~M4 마일스톤 큐 전체 완료 |
-| Active plan | (plan_M4 없음 — task 3개라 계획서 생략) |
-| Next task | 없음 — 다음 마일스톤 선택 대기(M-Harvest 또는 보류 중인 마이그레이션) |
-| Current status | `DONE` (M4). 보고서 2종 [report_20260811_1105.md](../reports/report_20260811_1105.md)(+easy) |
+| Active phase | `M-Harvest`(워크스페이스 하베스터, 1차 슬라이스) 착수 — 사용자 지시 |
+| Active plan | `docs/plans/plan_M-Harvest_20260811_1140.md` |
+| Next task | `HARV-003`/`005`/`006` (다음 슬라이스 — 다른 프로젝트 확장 시 착수) |
+| Current status | `DOING` (M-Harvest) — 1차 슬라이스(HARV-001·002·004) `DONE`, 실 27커밋으로 검증 완료. 다음 슬라이스는 사용자 지시 대기 |
 | Last updated | 2026-08-10 |
 
 ---
@@ -48,7 +48,7 @@ Update rules:
 | `M3` | G3 빈도 시각화/워드클라우드 | `plan_M3_20260810_1632.md` | `DONE` | 4/4 |
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DONE` | 4/4 |
-| `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
+| `M-Harvest` | G5 워크스페이스 하베스터 | `plan_M-Harvest_20260811_1140.md` | `DOING` | 3/6(1차 슬라이스=HARV-001·002·004 완료) |
 | `M4` | 영속성·릴리스 검증(git init) | (plan_M4 없음, task 3개라 생략) | `DONE` | 4/4 |
 
 ---
@@ -157,12 +157,17 @@ Hard fences:
 
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
-| `HARV-001` | `TODO` | 소스 스캐너 + 변경 감지: git log/diff 증분 + non-git 파일(mtime/해시) 폴백, watermark `.harvest/state.json` | 재실행 시 새 변경만 처리 |
-| `HARV-002` | `TODO` | 변경→키워드 추출: 커밋메시지·경로·식별자·README (M-Import 코어 재사용) | 후보 term/요약/origin 산출 |
-| `HARV-003` | `TODO` | 중복 병합: 기존 노트와 동일·의미근접(KURE) 시 새 노트 대신 "재등장" append 제안 | svm 중복 생성 방지 |
-| `HARV-004` | `TODO` | 스테이징+인박스: `notes/_inbox/`에 `status:new` 노트 + `INBOX.md` 체크리스트 생성 | 프로젝트별 그룹·링크·origin |
-| `HARV-005` | `TODO` | 리뷰 반영: `make harvest-apply`(체크→승격, 미체크→`.trash/`) + 신뢰도 자동승격 + `harvest:` 격리 커밋 | 승인 후 본 notes/로 이동 |
-| `HARV-006` | `TODO` | include/exclude·시크릿 배제 + 검증(실 워크스페이스) + 보고서 2종 + TODO/트래커/HISTORY | jira_for_me 등으로 실행 확인 |
+> **(2026-08-11) 1차 슬라이스 범위 축소**: 사용자 지시로 상위 폴더의 다른 프로젝트(17개, 일부
+> 민감할 수 있음) 대신 **MyKeyDict 자기 자신의 git 로그로만** 1차 검증한다. HARV-001·002·004만
+> 이번에 하고, HARV-003(중복병합)·005(apply)·006(다른 프로젝트 확장+시크릿배제)은 명시적으로
+> 다음 슬라이스로 미룬다. 상세: [plan_M-Harvest_20260811_1140.md](../plans/plan_M-Harvest_20260811_1140.md).
+
+| `HARV-001` | `DONE`(축소) | 소스 스캐너 + 변경 감지: git log/diff 증분 + non-git 파일(mtime/해시) 폴백, watermark `.harvest/state.json` | 2026-08-11. `scripts/harvest.py`의 `scan_source()`+`load_state`/`save_state` — **git 로그 증분만 구현**(non-git 파일 mtime/해시 폴백은 1차 슬라이스 범위 밖, 다른 프로젝트로 확장할 때 필요). 읽기 전용(`git log`만, I-7) — 회귀 테스트로 소스 저장소 무변경 확인 |
+| `HARV-002` | `DONE`(축소) | 변경→키워드 추출: 커밋메시지·경로·식별자·README (M-Import 코어 재사용) | 2026-08-11. `parse_commit()` — Conventional Commits(`type(scope): desc`) 파싱, body 첫 문단을 정의로. **경로·README 기반 추출은 범위 밖**(커밋 메시지만, 1차 슬라이스) |
+| `HARV-003` | `TODO` | 중복 병합: 기존 노트와 동일·의미근접(KURE) 시 새 노트 대신 "재등장" append 제안 | 다음 슬라이스 |
+| `HARV-004` | `DONE`(축소) | 스테이징+인박스: `notes/_inbox/`에 `status:new` 노트 + `INBOX.md` 체크리스트 생성 | 2026-08-11. `notegen.render_note()`에 `status` 필드 지원 추가(하위호환) + `harvest.py`의 `plan_inbox`/`write_inbox`/`render_inbox_md`. **실데이터**: MyKeyDict 자신의 실제 커밋 27개로 실행 — 27개 인박스 노트 전부 실제 커밋 내용과 정확히 일치(내가 직접 아는 내용과 대조), `INBOX.md` 체크리스트 정상 생성, 재실행 idempotent(신규 0건). **실행 중 실버그 2건 발견·수정**: ① `vault.iter_note_paths()`가 파일명만 보고 폴더는 안 봐서 `_inbox/*.md`가 안 걸러짐(그래프 노드 73→100으로 튐, 실데이터가 잡음) ② `main()`이 `write_inbox(posts)`를 기본 인자로 호출해 테스트에서 몽키패치가 안 먹힘(파이썬 함수 기본값이 정의 시점에 고정되는 함정) — 두 버그 다 회귀 테스트로 잠금 |
+| `HARV-005` | `TODO` | 리뷰 반영: `make harvest-apply`(체크→승격, 미체크→`.trash/`) + 신뢰도 자동승격 + `harvest:` 격리 커밋 | 다음 슬라이스 |
+| `HARV-006` | `TODO` | include/exclude·시크릿 배제 + 검증(실 워크스페이스) + 보고서 2종 + TODO/트래커/HISTORY | 다음 슬라이스 — 다른 프로젝트로 확장할 때 필수 |
 
 ### M4 — Persistence + Release  *(상세는 plan_M4에서 확정)*
 
@@ -212,3 +217,4 @@ Hard fences:
 | 2026-08-10 (마이그레이션 보류) | Claude | 사용자 지시로 "기존 실 65노트 소급 적용"은 **보류** — 착수하지 않고 계획서만 작성: [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md)(rename+backlink 갱신+커밋 격리 등 착수 전 확인할 것 목록 포함). `TODO.md`에 보류 항목으로 기록. 코드 변경 없음. |
 | 2026-08-11 (IMPAI-004) | Claude | **IMPAI-004 `DONE` — M-Import-AI 마일스톤 전체 `DONE`(4/4)**. 사용자 지시로 착수. **실 A/B**: KURE-v1 vs BGE-M3(원 리서치 명시 폴백 후보)를 실 65글로 비교 — threshold 0.55 통과 10/13 vs 11/13이지만 13건 중 12건 동일 범주 선택, 유일한 차이는 판별 불가능한 경계 사례 1건. **KURE-v1 기본값 유지** 결정(이미 검증됨·명확한 이득 없음, plan §3c). Qwen3-Embedding은 로컬 미캐시+한계효용 낮음으로 범위 밖 명시. `sentence-transformers` 의존성을 RULE §5.2 기준으로 정당화하는 [fallback_20260811_1039.md](../reports/fallback_20260811_1039.md) 작성 + `requirements-ai.txt` 분리(핵심 설치 dependency-0 유지) — 코드는 이미 지연 임포트로 격리돼 있었음을 확인(문서만 따라잡음). README §M-Import-AI 신설(설치·`--enrich` 플래그·SSH 터널·강제 no-commit 설명), Makefile `ENRICH=` 변수. pytest **98 passed**(변화 없음, 순수 문서화). 보고서 2종: [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy). **M-Import-AI 완료** — 다음 마일스톤(M-Harvest/M4 마무리)은 사용자 선택 대기. 보류 중인 마이그레이션 계획은 [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md) 참조. |
 | 2026-08-11 (M4) | Claude | **M4 `DONE`(4/4) — 원래 계획된 M0~M4 마일스톤 큐 전체 완료**. 사용자 지시로 착수(M-Harvest 대신 가벼운 쪽 선택). **M4-002**: "인터넷 차단" 대신 더 엄격한 방법 — 실 vault(73노트)로 재빌드해 브라우저 네트워크 모니터링으로 2D/3D 열어봄, 실제 요청 0건(2D는 자기자신 로드 1건뿐, 3D는 0건) 확인하면서 3D는 JS로 노드73/엣지141/연체48까지 정상 렌더링 재확인. 정적 grep 교차검증도 병행(빌드된 HTML의 `https://` 문자열 전부가 SVG 네임스페이스거나 벤더코드 저작권 주석뿐, 실제 `<script src=`/`<link href=` 없음). **M4-003**: README 전체 재검토 중 실제 모순 발견·수정("vendor 폴더 불필요"가 vendor/ 폴더의 실제 존재·용도와 모순) + 그동안 누락됐던 M3(빈도 시각화) 섹션 신설 + §사용 시나리오(설치→일상 흐름→선택:import→선택:enrich) 신설. **M4-004**: 보고서 2종 — M4뿐 아니라 원래 M0~M4 큐 전체 완료 + 부가 마일스톤(M-Import·M-Import-AI) 현황을 함께 표기, 세션 전체에서 발견한 실버그 5건을 표로 색인. pytest 98 그대로(문서화). 다음 마일스톤(M-Harvest/보류 마이그레이션)은 사용자 선택 대기. |
+| 2026-08-11 (M-Harvest 1차) | Claude | **M-Harvest 1차 슬라이스 `DONE`(HARV-001·002·004, 3/6)**. 사용자 지시로 착수. 상위 폴더 17개 프로젝트 실사 조사(일부 이름상 민감 — ssh_setting 등) 후 사용자에게 스캔 범위 확인 → **MyKeyDict 자기 git 로그로만 1차 테스트**하기로 축소(안전). [plan_M-Harvest_20260811_1140.md](../plans/plan_M-Harvest_20260811_1140.md) 작성. `scripts/harvest.py` 신규: `scan_source`(git log 증분, 읽기전용)·`parse_commit`(Conventional Commits 파싱)·`collect`·`plan_inbox`/`write_inbox`(notegen.render_note 재사용)·`render_inbox_md`. `notegen.render_note()`에 `status` 필드 지원 추가(하위호환). 단위 23케이스(합성 git 저장소, 실제 git init+commit). **실데이터**: 실제 MyKeyDict 27커밋 전체 스캔 → 인박스 27개 생성, **전부 내가 직접 아는 커밋 내용과 정확히 일치** 확인, `INBOX.md` 정상 생성, 재실행 idempotent(신규 0건). **실행 중 실버그 2건 발견·수정**(H-1이 잡아냄): ① `vault.iter_note_paths()`가 파일명만 보고 상위 폴더는 안 봐서 `_inbox/*.md`가 그래프에 그대로 섞임(노드 73→100으로 튀는 걸 보고 발견) — 파일 경로의 모든 구성요소를 검사하도록 수정. ② `harvest.py main()`이 `write_inbox(posts)`를 기본 인자로 호출해 파이썬의 "기본값은 정의 시점에 고정" 함정에 걸림(테스트에서 몽키패치가 실제 프로젝트 폴더에 파일을 쓰는 사고로 이어짐 — 즉시 발견해 정리) — 호출부에서 현재 값을 명시적으로 전달하도록 수정. 둘 다 회귀 테스트로 잠금. G1 패턴 재사용(`harvest(<project>): N candidates` 자동 커밋). Makefile `harvest` 타깃 + README §M-Harvest. pytest **127 passed**(101+26: harvest.py 23·notegen status 필드 2·vault.py 폴더제외 회귀 1). 폴백/하드코딩: 없음. **범위 밖으로 명시**: HARV-003(중복병합)·005(harvest-apply 승격)·006(다른 프로젝트 확장+시크릿배제)는 다음 슬라이스 — 지금은 스테이징까지만, 다른 프로젝트는 아직 안 건드림. |

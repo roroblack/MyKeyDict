@@ -53,14 +53,21 @@ def week_path(date, notes_dir=NOTES):
 
 
 def iter_note_paths(notes_dir=NOTES):
-    """notes_dir 아래 `_`로 시작하지 않는 *.md 를 경로순으로 순회한다.
+    """notes_dir 아래 `_`로 시작하는 파일·폴더가 경로 어디에도 없는 *.md 를 경로순으로 순회한다.
 
-    `_`로 시작하는 파일(예: 파생 산출물 `_index.md`, G5 스테이징 `_inbox/`)은
+    `_`로 시작하는 파일(파생 산출물 `_index.md`)이나 **폴더**(G5 스테이징 `notes/_inbox/`)는
     키워드 노트가 아니므로 제외한다 — build/review/stats 공통 규칙(I-1).
+
+    처음엔 `p.name.startswith("_")`만 봐서(파일명만) `_inbox/*.md`가 안 걸러지는 실버그가 있었다
+    — 파일명 자체는 `_`로 안 시작하니까(예: `_inbox/my-note.md`) 통과해버렸다. 실 vault로 M-Harvest
+    첫 실행에서 그래프 노드가 73→100으로 튀는 걸 보고 발견(2026-08-11, H-1이 실제로 잡아낸 사례).
     """
-    for p in sorted(Path(notes_dir).rglob("*.md")):
-        if not p.name.startswith("_"):
-            yield p
+    notes_dir = Path(notes_dir)
+    for p in sorted(notes_dir.rglob("*.md")):
+        rel_parts = p.relative_to(notes_dir).parts
+        if any(part.startswith("_") for part in rel_parts):
+            continue
+        yield p
 
 
 def split_frontmatter(raw):

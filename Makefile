@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch rollup
+.PHONY: new build review list stats save test import import-fetch rollup harvest
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -47,3 +47,11 @@ import-fetch:
 	else \
 		mkdir -p sources && git clone https://github.com/roroblack/DeonLv sources/DeonLv; \
 	fi
+
+# M-Harvest(G5, 1차 슬라이스): PROJECT 이름의 로컬 git 저장소(SRC)를 스캔해 notes/_inbox/에 스테이징
+# + INBOX.md 갱신. 소스는 읽기 전용(git log만, I-7). 기본 자동 커밋(harvest(PROJECT): N candidates).
+#   make harvest PROJECT=MyKeyDict SRC=.
+#   make harvest PROJECT=MyKeyDict SRC=. DRYRUN=1
+#   make harvest PROJECT=MyKeyDict SRC=. LIMIT=50 NOCOMMIT=1
+harvest:
+	@python scripts/harvest.py --project "$(PROJECT)" --src "$(SRC)" $(if $(LIMIT),--limit $(LIMIT)) $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)

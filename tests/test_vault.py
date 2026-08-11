@@ -25,6 +25,25 @@ def test_iter_note_paths_skips_underscore_files(tmp_path):
     assert b not in found
 
 
+def test_iter_note_paths_skips_underscore_folders(tmp_path):
+    """실버그 회귀(2026-08-11, M-Harvest 실행으로 발견): `p.name.startswith("_")`는 파일명만 보고
+    폴더는 안 봐서 `_inbox/real-name.md`(파일명 자체는 `_`로 안 시작) 가 안 걸러졌다 — 그래프 노드가
+    73→100으로 튀는 걸 보고 잡음. `_inbox/`뿐 아니라 임의 깊이의 `_`폴더도 걸러져야 한다.
+    """
+    (tmp_path / "2026" / "W01").mkdir(parents=True)
+    (tmp_path / "_inbox").mkdir()
+    (tmp_path / "_inbox" / "sub").mkdir()
+    real = tmp_path / "2026" / "W01" / "attention.md"
+    inbox = tmp_path / "_inbox" / "harvested-term.md"  # 파일명은 _로 안 시작 — 폴더가 문제였음
+    nested = tmp_path / "_inbox" / "sub" / "deep.md"
+    for p in (real, inbox, nested):
+        p.write_text("x", encoding="utf-8")
+    found = list(V.iter_note_paths(tmp_path))
+    assert real in found
+    assert inbox not in found
+    assert nested not in found
+
+
 def test_iter_note_paths_sorted(tmp_path):
     for name in ("zeta", "alpha", "mid"):
         (tmp_path / f"{name}.md").write_text("x", encoding="utf-8")
