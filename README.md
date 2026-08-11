@@ -39,6 +39,7 @@ keyword-vault/
 │         └── _inbox/*.md # M-Harvest 스테이징(status:new, 그래프·복습에서 자동 제외)
 ├── .harvest/state.json   # M-Harvest watermark(소스별 마지막 처리 커밋)
 ├── .trash/harvest/*.md   # M-Harvest 미승격(harvest-apply 미체크) 보관 — 삭제 아님, git 이력에 남음
+├── .review_log.jsonl     # 복습 이력(append-only) — 그래프 히트맵 패널이 소비. review.py 도입 이후만
 ├── INBOX.md              # M-Harvest 검토 체크리스트 (파생 산출물)
 ├── scripts/
 │   ├── new.py            # 키워드 노트 생성
@@ -148,7 +149,14 @@ make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + ter
 ## 복습 (SM-2)
 
 `review.py` 가 오늘 마감 키워드를 뽑는다. 회상 품질을 입력하면 다음 복습일이 정해진다.
-`0` 모름 · `3` 어렵게 기억 · `4` 기억 · `5` 즉시. 3 미만이면 interval 이 1일로 리셋된다.
+`0` 모름 · `3` 어렵게 기억 · `4` 기억 · `5` 즉시. 3 미만이면 interval 이 1일로 리셋되고,
+`review.lapses`(Anki의 leech 카운터에 해당)가 1 늘어난다 — 절대 리셋 안 되고 계속 누적된다.
+
+**복습 이력**: 매 복습을 `.review_log.jsonl`(루트, append-only)에 한 줄씩 남긴다 — frontmatter의
+`review.last`는 가장 최근 한 점만 남기고 덮어써지므로, "언제 얼마나 복습했는지" 누적 이력은 이
+로그가 유일한 소스다. **이 파일이 생기기 이전 복습 기록은 소급 복원할 수 없다.** `build.py`가 이
+로그를 집계해 그래프 사이드바의 **복습** 패널에 최근 16주 히트맵(GitHub 기여도 그래프 스타일)과
+`lapses > 0`인 "골칫거리 노트" 목록(자꾸 틀리는 카드 — 클릭하면 그래프에서 바로 포커스)을 보여준다.
 
 ## 주간 롤업 (G2)
 
@@ -161,8 +169,9 @@ make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + ter
 - `new.py`/`import_deonlv.py`가 만드는 노트와 달리 **매번 덮어쓴다**(idempotent-skip 아님) — 사용자가
   손대는 파일이 아니라서다.
 - 기본으로 자동 커밋(`rollup: N weeks`). `make rollup NOCOMMIT=1`로 끌 수 있다.
-- "그 주에 추가한 키워드"만 다룬다. "그 주에 실제로 복습한 이력"은 현재 스키마에 로그가 없어 범위
-  밖이다(복습 상태는 항상 "지금 기준"이다).
+- "그 주에 추가한 키워드"만 다룬다. "그 주에 실제로 복습한 이력"은 이 인덱스의 범위 밖이다(복습
+  상태는 항상 "지금 기준"). 복습 이력 자체는 `.review_log.jsonl`에 쌓이고 그래프의 **복습** 패널
+  (히트맵)에서 보여준다 — 다만 `_index.md`가 그 로그를 소비하진 않는다.
 
 ## 그래프 사용법
 
@@ -188,6 +197,12 @@ make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + ter
   문자 그대로의 반복 횟수는 항상 1이라, 대신 "얼마나 중심적인 키워드인가"를 보여준다. 클릭하면 그
   노드로 포커스 이동.
 - 외부 워드클라우드 라이브러리 없이 순수 flex-wrap + font-size로 구현했다(의존성 0 유지).
+
+**복습 히트맵** — 사이드바 상단의 **"복습"** 버튼(2D·3D 둘 다).
+- **히트맵**: 최근 16주를 GitHub 기여도 그래프 스타일(요일×주)로 보여준다. 칸에 마우스를 올리면
+  그날 복습 횟수. `.review_log.jsonl`을 build.py가 집계한 것 — 이 로그가 생기기 전 복습은 안 잡힌다.
+- **골칫거리 노트**: `review.lapses`(회상 품질 0~2를 준 횟수, 절대 안 줄어듦)가 1 이상인 노트를
+  많이 틀린 순으로 나열한다. 클릭하면 그 노드로 포커스 이동 — Anki의 leech 카드 개념을 가져온 것.
 
 ## 임포터 (M-Import: DeonLv)
 

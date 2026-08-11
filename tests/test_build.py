@@ -83,3 +83,89 @@ def test_3d_focus_distance_scales_with_layout_not_hardcoded(tmp_path, monkeypatc
     assert "const dist=90;" not in html, "고정 시야거리(예전 버그)로 되돌아가면 안 된다"
     assert "avgScale*0.35" in html
     assert "DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0))" in html
+
+
+# ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
+def test_daily_review_counts_missing_file_returns_empty(tmp_path):
+    assert B.daily_review_counts(tmp_path / "nope.jsonl") == {}
+
+
+def test_daily_review_counts_aggregates_by_date(tmp_path):
+    log = tmp_path / ".review_log.jsonl"
+    log.write_text(
+        '{"date": "2026-08-11", "term": "a", "path": "x", "quality": 5}\n'
+        '{"date": "2026-08-11", "term": "b", "path": "y", "quality": 2}\n'
+        '{"date": "2026-08-10", "term": "c", "path": "z", "quality": 4}\n',
+        encoding="utf-8")
+    assert B.daily_review_counts(log) == {"2026-08-11": 2, "2026-08-10": 1}
+
+
+def test_daily_review_counts_skips_malformed_line_without_crashing(tmp_path, capsys):
+    log = tmp_path / ".review_log.jsonl"
+    log.write_text(
+        '{"date": "2026-08-11", "term": "a", "path": "x", "quality": 5}\n'
+        'this is not json\n'
+        '{"date": "2026-08-11", "term": "b", "path": "y", "quality": 3}\n',
+        encoding="utf-8")
+    counts = B.daily_review_counts(log)
+    assert counts == {"2026-08-11": 2}  # 손상된 줄 하나 건너뛰고 나머지는 정상 집계
+    assert "손상된 줄" in capsys.readouterr().err
+
+
+def test_daily_review_counts_ignores_blank_lines(tmp_path):
+    log = tmp_path / ".review_log.jsonl"
+    log.write_text('{"date": "2026-08-11", "term": "a", "path": "x", "quality": 5}\n\n\n',
+                    encoding="utf-8")
+    assert B.daily_review_counts(log) == {"2026-08-11": 1}
+
+
+def test_build_graph_node_carries_ease_and_lapses_with_defaults():
+    """옛 노트(lapses 필드 자체가 없던 시절 생성)도 기본값으로 안전하게 처리돼야 한다."""
+    notes = [{
+        "term": "old note", "aliases": [], "tags": ["x"], "links": [],
+        "created": "2026-01-01", "review": {"reps": 2, "ease": 2.1},  # lapses 없음(옛 노트)
+        "year": "2026", "week": "W01", "body": "", "path": "notes/2026/W01/old-note.md",
+    }]
+    nodes, edges, broken, isolated = B.build_graph(notes)
+    assert nodes[0]["ease"] == 2.1
+    assert nodes[0]["lapses"] == 0  # 없으면 0으로 강등
+
+
+def test_build_graph_node_carries_explicit_lapses():
+    notes = [{
+        "term": "struggling note", "aliases": [], "tags": ["x"], "links": [],
+        "created": "2026-01-01", "review": {"reps": 1, "ease": 1.5, "lapses": 4},
+        "year": "2026", "week": "W01", "body": "", "path": "notes/2026/W01/struggling-note.md",
+    }]
+    nodes, edges, broken, isolated = B.build_graph(notes)
+    assert nodes[0]["lapses"] == 4 and nodes[0]["ease"] == 1.5
+
+
+def test_render_2d_embeds_review_log_and_review_panel(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out = B.render([], [], review_log={"2026-08-11": 3})
+    html = out.read_text(encoding="utf-8")
+    assert "__REVIEW_LOG__" not in html  # 플레이스홀더가 안 남아있어야 함
+    assert '{"2026-08-11": 3}' in html
+    assert 'id="reviewToggle"' in html and 'id="reviewOverlay"' in html
+    assert "function renderHeatmap(){" in html
+    assert "function renderStruggling(){" in html
+
+
+def test_render_3d_embeds_review_log_and_review_panel(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out = B.render_3d([], [], review_log={"2026-08-11": 3})
+    html = out.read_text(encoding="utf-8")
+    assert "__REVIEW_LOG__" not in html
+    assert '{"2026-08-11": 3}' in html
+    assert 'id="reviewToggle"' in html and 'id="reviewOverlay"' in html
+
+
+def test_render_defaults_to_reading_real_review_log_when_not_passed(tmp_path, monkeypatch):
+    """review_log 인자를 안 주면 daily_review_counts()를 스스로 호출한다 — REVIEW_LOG를 tmp_path로
+    몽키패치해 실제 프로젝트의 .review_log.jsonl을 절대 건드리지 않는지 확인(H-1 이후 관례)."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    monkeypatch.setattr(B, "REVIEW_LOG", tmp_path / ".review_log.jsonl")  # 존재하지 않음 -> {}
+    out = B.render([], [])
+    html = out.read_text(encoding="utf-8")
+    assert "const REVIEW_LOG = {};" in html

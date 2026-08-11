@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
 DIST = ROOT / "dist"
 VENDOR = ROOT / "vendor" / "d3.min.js"
+REVIEW_LOG = ROOT / ".review_log.jsonl"
 TODAY = datetime.date.today()
 
 
@@ -67,6 +68,33 @@ def collect():
     return out
 
 
+def daily_review_counts(log_path=REVIEW_LOG):
+    """`.review_log.jsonl`(review.py가 append)을 {날짜(YYYY-MM-DD): 그날 복습 횟수}로 집계한다.
+
+    파일이 없으면(아직 이 기능으로 복습을 한 번도 안 함) 빈 dict — 그래프 쪽 히트맵은 "기록 없음"을
+    정상 상태로 처리한다(이 로그 도입 이전 복습 기록은 소급 복원 불가, A-4). 손상된 줄 하나가 빌드
+    전체를 막지 않도록 줄 단위로 건너뛴다(우리가 직접 만드는 append-only 파일이라 평소엔 안 깨지지만,
+    쓰는 도중 강제 종료 같은 예외 상황을 대비).
+    """
+    log_path = Path(log_path)
+    if not log_path.exists():
+        return {}
+    counts = {}
+    for i, line in enumerate(log_path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            print(f"  [경고] {log_path.name}:{i} 손상된 줄 — 건너뜀", file=sys.stderr)
+            continue
+        date = entry.get("date")
+        if date:
+            counts[date] = counts.get(date, 0) + 1
+    return counts
+
+
 def build_graph(notes):
     key = {}
     for n in notes:
@@ -101,6 +129,8 @@ def build_graph(notes):
             "tag": n["tags"][0] if n["tags"] else "untagged",
             "week": n["week"], "year": n["year"], "created": n["created"],
             "reps": n["review"].get("reps", 0),
+            "ease": n["review"].get("ease", 2.5),
+            "lapses": n["review"].get("lapses", 0),
             "due": due, "degree": 0,
             "backlinks": backlinks[n["term"]],
             "body": n["body"], "path": n["path"],
@@ -117,15 +147,17 @@ def build_graph(notes):
     return nodes, edges, broken, isolated
 
 
-def render(nodes, edges):
+def render(nodes, edges, review_log=None):
     DIST.mkdir(exist_ok=True)
     if not VENDOR.exists():
         sys.exit(f"D3 번들 없음: {VENDOR}\n  vendor/d3.min.js 를 먼저 받아라.")
     d3src = VENDOR.read_text(encoding="utf-8")
+    review_log = daily_review_counts() if review_log is None else review_log
     data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
     html = (HTML_TEMPLATE
             .replace("/*__D3__*/", d3src)
             .replace("__DATA__", data)
+            .replace("__REVIEW_LOG__", json.dumps(review_log, ensure_ascii=False))
             .replace("__GEN__", TODAY.isoformat()))
     out = DIST / "graph.html"
     out.write_text(html, encoding="utf-8")
@@ -156,7 +188,7 @@ if (window.THREE && !window.THREE.Timer) {
 """
 
 
-def render_3d(nodes, edges):
+def render_3d(nodes, edges, review_log=None):
     DIST.mkdir(exist_ok=True)
     vd = ROOT / "vendor"
     parts = []
@@ -169,10 +201,12 @@ def render_3d(nodes, edges):
         if fn == "three.min.js":
             parts.append("<script>" + THREE_TIMER_POLYFILL + "</script>")
     bundle = "\n".join(parts)
+    review_log = daily_review_counts() if review_log is None else review_log
     data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
     html = (HTML_3D
             .replace("__FG3D_SCRIPT__", bundle)
             .replace("__DATA__", data)
+            .replace("__REVIEW_LOG__", json.dumps(review_log, ensure_ascii=False))
             .replace("__GEN__", TODAY.isoformat()))
     out = DIST / "graph-3d.html"
     out.write_text(html, encoding="utf-8")
@@ -186,8 +220,9 @@ def main():
     if not notes:
         sys.exit("파싱된 노트 없음.")
     nodes, edges, broken, isolated = build_graph(notes)
-    out = render(nodes, edges)
-    out3d = render_3d(nodes, edges)
+    review_log = daily_review_counts()
+    out = render(nodes, edges, review_log)
+    out3d = render_3d(nodes, edges, review_log)
     print(f"\n빌드 완료 (단일 파일, 인터넷 불필요)")
     print(f"  2D → {out.relative_to(ROOT)}  ({out.stat().st_size//1024}KB)")
     print(f"  3D → {out3d.relative_to(ROOT)}  ({out3d.stat().st_size//1024}KB)")
@@ -299,13 +334,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     font-weight:600;transition:opacity .1s;vertical-align:middle;}
   .cloud span:hover{opacity:.6;text-decoration:underline;}
   .cloud .empty{font-size:12px;color:var(--muted);font-weight:400;}
+  .heatmap{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,10px);gap:3px;margin-bottom:6px;}
+  .heat-cell{width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:.08;}
+  .heat-cell.heat-1{opacity:.32;}
+  .heat-cell.heat-2{opacity:.55;}
+  .heat-cell.heat-3{opacity:.78;}
+  .heat-cell.heat-4{opacity:1;}
+  .heat-foot{font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:20px;}
+  .struggle-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;
+    border-bottom:1px solid var(--line);cursor:pointer;}
+  .struggle-row:last-child{border-bottom:none;}
+  .struggle-row:hover .struggle-term{text-decoration:underline;color:var(--accent);}
+  .struggle-term{font-size:13px;}
+  .struggle-badge{font-family:var(--mono);font-size:11px;color:var(--overdue);white-space:nowrap;margin-left:10px;}
 </style>
 </head>
 <body>
 <div id="app">
   <svg id="graph"></svg>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -337,9 +385,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="cloud" id="cloudTerms"></div>
   </div>
 </div>
+<div class="freq-overlay" id="reviewOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>복습 히트맵</b><button class="freq-close" id="reviewClose">✕</button></div>
+    <h3>최근 16주</h3>
+    <div class="heatmap" id="heatGrid"></div>
+    <div class="heat-foot">누적 <b id="heatTotal">0</b>회 · 이 기록은 <span style="font-family:var(--mono)">.review_log.jsonl</span> 도입 이후만 쌓인다</div>
+    <h3>골칫거리 노트 (자꾸 틀리는 것)</h3>
+    <div class="cloud" id="struggleList" style="line-height:normal;"></div>
+  </div>
+</div>
 <script>/*__D3__*/</script>
 <script>
 const DATA = __DATA__;
+const REVIEW_LOG = __REVIEW_LOG__;  // {"YYYY-MM-DD": 그날 복습 횟수, ...} — .review_log.jsonl 집계(build.py)
 const W = window.innerWidth - 330, H = window.innerHeight;
 const byId = {}; DATA.nodes.forEach(n=>byId[n.id]=n);
 const palette = d3.scaleOrdinal(d3.schemeTableau10);
@@ -536,7 +595,62 @@ document.getElementById("freqToggle").onclick=openFreqPanel;
 document.getElementById("freqClose").onclick=closeFreqPanel;
 document.getElementById("freqOverlay").addEventListener("click",e=>{
   if(e.target.id==="freqOverlay")closeFreqPanel();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFreqPanel();});
+
+function heatWeeks(weeks){
+  // 최근 weeks*7일을 일요일 시작 주 단위로 정렬 — GitHub 기여도 그래프와 같은 배치(열=주, 행=요일).
+  const end=new Date();end.setHours(0,0,0,0);
+  const start=new Date(end);start.setDate(start.getDate()-(weeks*7-1)-end.getDay());
+  const cells=[];
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const key=d.toISOString().slice(0,10);
+    cells.push({date:key,count:REVIEW_LOG[key]||0});
+  }
+  return cells;
+}
+function heatLevel(n){ if(n<=0)return 0; if(n===1)return 1; if(n<=3)return 2; if(n<=6)return 3; return 4; }
+function renderHeatmap(){
+  const el=document.getElementById("heatGrid");
+  const cells=heatWeeks(16);
+  el.innerHTML="";
+  let total=0;
+  cells.forEach(c=>{
+    total+=c.count;
+    const d=document.createElement("div");
+    d.className="heat-cell heat-"+heatLevel(c.count);
+    d.title=c.date+" — "+c.count+"회 복습";
+    el.appendChild(d);
+  });
+  document.getElementById("heatTotal").textContent=total;
+}
+function renderStruggling(){
+  const el=document.getElementById("struggleList");
+  const items=DATA.nodes.filter(n=>(n.lapses||0)>0)
+    .sort((a,b)=>(b.lapses-a.lapses)||(a.ease-b.ease));
+  el.innerHTML="";
+  if(!items.length){
+    el.innerHTML='<div class="empty">아직 없음 — 복습에서 0~2점을 준 카드가 여기 쌓인다.</div>';
+    return;
+  }
+  items.slice(0,20).forEach(n=>{
+    const row=document.createElement("div");
+    row.className="struggle-row";
+    const term=document.createElement("span");
+    term.className="struggle-term";term.textContent=n.id;
+    const badge=document.createElement("span");
+    badge.className="struggle-badge";badge.textContent="✕"+n.lapses+" · ease "+n.ease.toFixed(2);
+    row.append(term,badge);
+    row.onclick=()=>{closeReviewPanel();goNode(n.id);};
+    el.appendChild(row);
+  });
+}
+function openReviewPanel(){renderHeatmap();renderStruggling();
+  document.getElementById("reviewOverlay").classList.add("show");}
+function closeReviewPanel(){document.getElementById("reviewOverlay").classList.remove("show");}
+document.getElementById("reviewToggle").onclick=openReviewPanel;
+document.getElementById("reviewClose").onclick=closeReviewPanel;
+document.getElementById("reviewOverlay").addEventListener("click",e=>{
+  if(e.target.id==="reviewOverlay")closeReviewPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
 </script>
 </body>
 </html>"""
@@ -622,13 +736,26 @@ HTML_3D = r"""<!DOCTYPE html>
     font-weight:600;transition:opacity .1s;vertical-align:middle;}
   .cloud span:hover{opacity:.6;text-decoration:underline;}
   .cloud .empty{font-size:12px;color:var(--muted);font-weight:400;}
+  .heatmap{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,10px);gap:3px;margin-bottom:6px;}
+  .heat-cell{width:10px;height:10px;border-radius:2px;background:var(--accent);opacity:.08;}
+  .heat-cell.heat-1{opacity:.32;}
+  .heat-cell.heat-2{opacity:.55;}
+  .heat-cell.heat-3{opacity:.78;}
+  .heat-cell.heat-4{opacity:1;}
+  .heat-foot{font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:20px;}
+  .struggle-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;
+    border-bottom:1px solid var(--line);cursor:pointer;}
+  .struggle-row:last-child{border-bottom:none;}
+  .struggle-row:hover .struggle-term{text-decoration:underline;color:var(--accent);}
+  .struggle-term{font-size:13px;}
+  .struggle-badge{font-family:var(--mono);font-size:11px;color:var(--overdue);white-space:nowrap;margin-left:10px;}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="graph"></div>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><a href="graph.html">2D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><a href="graph.html">2D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -663,9 +790,20 @@ HTML_3D = r"""<!DOCTYPE html>
     <div class="cloud" id="cloudTerms"></div>
   </div>
 </div>
+<div class="freq-overlay" id="reviewOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>복습 히트맵</b><button class="freq-close" id="reviewClose">✕</button></div>
+    <h3>최근 16주</h3>
+    <div class="heatmap" id="heatGrid"></div>
+    <div class="heat-foot">누적 <b id="heatTotal">0</b>회 · 이 기록은 <span style="font-family:var(--mono)">.review_log.jsonl</span> 도입 이후만 쌓인다</div>
+    <h3>골칫거리 노트 (자꾸 틀리는 것)</h3>
+    <div class="cloud" id="struggleList" style="line-height:normal;"></div>
+  </div>
+</div>
 __FG3D_SCRIPT__
 <script>
 const DATA = __DATA__;
+const REVIEW_LOG = __REVIEW_LOG__;  // {"YYYY-MM-DD": 그날 복습 횟수, ...} — .review_log.jsonl 집계(build.py)
 const byId = {}; DATA.nodes.forEach(n=>byId[n.id]=n);
 const TABLEAU=["#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f",
                "#edc948","#b07aa1","#ff9da7","#9c755f","#bab0ac"];
@@ -841,7 +979,62 @@ document.getElementById("freqToggle").onclick=openFreqPanel;
 document.getElementById("freqClose").onclick=closeFreqPanel;
 document.getElementById("freqOverlay").addEventListener("click",e=>{
   if(e.target.id==="freqOverlay")closeFreqPanel();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFreqPanel();});
+
+function heatWeeks(weeks){
+  // 최근 weeks*7일을 일요일 시작 주 단위로 정렬 — GitHub 기여도 그래프와 같은 배치(열=주, 행=요일).
+  const end=new Date();end.setHours(0,0,0,0);
+  const start=new Date(end);start.setDate(start.getDate()-(weeks*7-1)-end.getDay());
+  const cells=[];
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const key=d.toISOString().slice(0,10);
+    cells.push({date:key,count:REVIEW_LOG[key]||0});
+  }
+  return cells;
+}
+function heatLevel(n){ if(n<=0)return 0; if(n===1)return 1; if(n<=3)return 2; if(n<=6)return 3; return 4; }
+function renderHeatmap(){
+  const el=document.getElementById("heatGrid");
+  const cells=heatWeeks(16);
+  el.innerHTML="";
+  let total=0;
+  cells.forEach(c=>{
+    total+=c.count;
+    const d=document.createElement("div");
+    d.className="heat-cell heat-"+heatLevel(c.count);
+    d.title=c.date+" — "+c.count+"회 복습";
+    el.appendChild(d);
+  });
+  document.getElementById("heatTotal").textContent=total;
+}
+function renderStruggling(){
+  const el=document.getElementById("struggleList");
+  const items=DATA.nodes.filter(n=>(n.lapses||0)>0)
+    .sort((a,b)=>(b.lapses-a.lapses)||(a.ease-b.ease));
+  el.innerHTML="";
+  if(!items.length){
+    el.innerHTML='<div class="empty">아직 없음 — 복습에서 0~2점을 준 카드가 여기 쌓인다.</div>';
+    return;
+  }
+  items.slice(0,20).forEach(n=>{
+    const row=document.createElement("div");
+    row.className="struggle-row";
+    const term=document.createElement("span");
+    term.className="struggle-term";term.textContent=n.id;
+    const badge=document.createElement("span");
+    badge.className="struggle-badge";badge.textContent="✕"+n.lapses+" · ease "+n.ease.toFixed(2);
+    row.append(term,badge);
+    row.onclick=()=>{closeReviewPanel();goNode(n.id);};
+    el.appendChild(row);
+  });
+}
+function openReviewPanel(){renderHeatmap();renderStruggling();
+  document.getElementById("reviewOverlay").classList.add("show");}
+function closeReviewPanel(){document.getElementById("reviewOverlay").classList.remove("show");}
+document.getElementById("reviewToggle").onclick=openReviewPanel;
+document.getElementById("reviewClose").onclick=closeReviewPanel;
+document.getElementById("reviewOverlay").addEventListener("click",e=>{
+  if(e.target.id==="reviewOverlay")closeReviewPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
 </script>
 </body>
 </html>"""
