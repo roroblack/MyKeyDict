@@ -7,6 +7,51 @@
 
 ## 2026-08-11
 
+### M-Harvest 1차 슬라이스 완료 — 워크스페이스 하베스터 (HARV-001·002·004, 3/6)
+- 사용자 지시("M-Harvest 진행해줘")로 착수. 착수 전 상위 `test_workspace/`를 실사 조사하니 실제
+  프로젝트 17개(git 4·비git 13)가 있었고, 일부 이름이 민감해 보였다(`ssh_setting`,
+  `auto_git_push`, `wg-home-domain.conf` 등 자격증명을 담고 있을 법한 이름). AskUserQuestion으로
+  스캔 범위를 사용자에게 직접 물었고, **"지금은 MyKeyDict 자체로만 테스트"**를 선택 — 다른 실제
+  프로젝트는 이번 슬라이스에서 전혀 건드리지 않았다(가장 보수적인 선택지).
+- 계획서: [plan_M-Harvest_20260811_1140.md](docs/plans/plan_M-Harvest_20260811_1140.md).
+- **신규**: `scripts/harvest.py` — `scan_source()`(git log만 사용, 읽기 전용·I-7, `last_commit`
+  워터마크로 증분 스캔), `parse_commit()`(Conventional Commits `type(scope): desc` 파싱, body 첫
+  문단을 정의 초안으로), `collect()`(post dict 생성, `origin="<project>@<short_sha>"`),
+  `plan_inbox()`/`write_inbox()`(I/O 분리, notegen.render_note 재사용, slug 충돌 시 첫 것만 채택 +
+  경고), `render_inbox_md()`(프로젝트별 그룹 체크리스트). `notegen.render_note()`에 `status` 필드
+  지원 추가(하위호환 — 없으면 frontmatter에 안 실림).
+- **단위 테스트**: `tests/test_harvest.py` 23케이스, 전부 실제 `git init`+커밋으로 만든 합성
+  저장소로 검증(스캔·증분·watermark·인박스 생성·idempotent·slug충돌·소스 무변경 확인 등).
+- **실데이터 검증(H-1)**: 실제 MyKeyDict 자신의 git 로그(당시 27커밋)로 실행 — 인박스 노트 27개
+  생성, **전부 내가 직접 아는 실제 커밋 내용과 정확히 일치**함을 대조 확인. `INBOX.md` 체크리스트
+  정상 생성. 재실행 시 신규 0건(idempotent) 확인.
+- **실버그 2건 발견·수정** (둘 다 실데이터 검증 중 H-1이 잡아냄):
+  1. `vault.iter_note_paths()`가 `p.name.startswith("_")`로 **파일명만** 검사하고 상위 폴더는
+     안 봐서, `notes/_inbox/*.md`(폴더명만 `_`로 시작, 파일명은 아님)가 그래프 대상에서 안 걸러짐 —
+     `build.py` 재실행 시 노드 수가 73→100으로 튀는 걸 보고 발견. 경로의 모든 구성요소
+     (`p.relative_to(notes_dir).parts`)를 검사하도록 수정 + 회귀 테스트 추가.
+  2. `harvest.py`의 `main()`이 `write_inbox(posts)`처럼 `inbox_dir` 인자를 생략하고 호출해 파이썬
+     "기본값은 함수 정의 시점에 한 번만 고정된다" 함정에 걸림 — 테스트가 `HV.INBOX_DIR`을
+     `tmp_path`로 몽키패치해도 실제로는 반영이 안 돼, 테스트 실행 중 **진짜 프로젝트의
+     `notes/_inbox/`에 `alpha.md`/`beta.md` 두 파일이 실수로 쓰이는 사고**로 이어졌다. 즉시
+     `ls`로 발견해 스트레이 파일 삭제 후, 호출부를 `write_inbox(posts, INBOX_DIR)` /
+     `plan_inbox(posts, INBOX_DIR)`로 명시하도록 수정(`import_deonlv.py`의 기존 패턴과 통일).
+- G1 패턴 재사용: `harvest(<project>): N candidates` 형태로 자동 커밋(explicit-path-only).
+  Makefile `harvest` 타깃 + README §M-Harvest 신설.
+- 커밋: 기능 코드 `2ede370`, 실행 중 발견된 최초 1건(기능 커밋 자체) 하베스트 결과
+  `ae87c1b`("harvest(MyKeyDict): 1 candidates"), 커밋 연동 이전 수동 실행분 27건 스테이징
+  `739d8b8`("harvest(MyKeyDict): 27 candidates (initial run, pre-commit-integration)").
+- pytest **127 passed**(101+26: harvest.py 23 · notegen status 필드 2 · vault.py 폴더 제외 회귀 1).
+  `build.py` 재빌드로 최종 확인: 노드 **73**/엣지 141(인박스 27개가 정확히 제외됨 — 폴더 제외
+  버그 수정이 실데이터에 반영됨).
+- 폴백/하드코딩: 없음.
+- **범위 밖으로 명시**: HARV-003(중복 병합, KURE 유사도)·HARV-005(`make harvest-apply` 승격/휴지통
+  + 신뢰도 자동승격)·HARV-006(다른 프로젝트로 확장 + include/exclude·시크릿 배제)은 다음 슬라이스로
+  미룸 — 지금은 스테이징까지만, 다른 실제 프로젝트는 이번엔 전혀 스캔하지 않았다.
+- 보고서 2종: [report_20260811_1159.md](docs/reports/report_20260811_1159.md)(+easy).
+- **M-Harvest 1차 슬라이스 완료(3/6)**. 다음 슬라이스(HARV-003/005/006) 또는 다른 작업은 사용자
+  선택 대기.
+
 ### 실버그 수정: 2D "축소해도 전체가 안 보임" + 3D "클릭하면 너무 확대됨"
 - M-Harvest 착수 지시와 함께 사용자가 실제 사용 중 발견한 문제 2건을 같은 메시지로 보고. 즉시 조사·
   수정(M-Harvest보다 먼저 처리 — 이미 있는 기능이 불편한 채로 새 큰 기능을 얹는 것보다 우선).

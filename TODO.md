@@ -94,13 +94,13 @@
 - [x] Layer 2 생성(Gemma 4 E4B, x600 Ollama): term 축약 (검토 후 커밋, 강제 no-commit 구현) ✅
 - [x] 소규모 모델 비교(BGE-M3, 실 A/B — KURE-v1 유지 결정) + 의존성/인프라 문서화 + 보고서 2종 ✅
 
-### M-Harvest — 워크스페이스 하베스터 (G5, 별도 볼트 레포에 지속 업데이트)
-- [ ] 소스 스캐너 + 변경 감지 (git 증분 + non-git 파일 폴백, watermark)
-- [ ] 변경→키워드 추출 (M-Import 코어 재사용)
-- [ ] 중복 병합 (KURE 유사도 → 기존 노트에 재등장 append)
-- [ ] `notes/_inbox/` 스테이징 + `INBOX.md` 체크리스트
-- [ ] `make harvest-apply` (체크→승격, 미체크→휴지통) + 신뢰도 자동승격
-- [ ] include/exclude·시크릿 배제 + 실 워크스페이스 검증 + 보고서 2종
+### M-Harvest — 워크스페이스 하베스터 (G5, 별도 볼트 레포에 지속 업데이트) — 1차 슬라이스 완료(3/6)
+- [x] 소스 스캐너 + 변경 감지 (git 증분, watermark) ✅ *(non-git 파일 폴백은 다음 슬라이스로 축소)*
+- [x] 변경→키워드 추출 (커밋메시지 기반, M-Import 코어 재사용) ✅ *(경로·README 기반은 다음 슬라이스)*
+- [ ] 중복 병합 (KURE 유사도 → 기존 노트에 재등장 append) — 다음 슬라이스(HARV-003)
+- [x] `notes/_inbox/` 스테이징 + `INBOX.md` 체크리스트 ✅ (실 27커밋으로 검증, `_` 폴더 그래프 제외 버그 수정)
+- [ ] `make harvest-apply` (체크→승격, 미체크→휴지통) + 신뢰도 자동승격 — 다음 슬라이스(HARV-005)
+- [ ] 다른 프로젝트로 확장 시 include/exclude·시크릿 배제 + 실 워크스페이스 검증 + 보고서 2종 — 다음 슬라이스(HARV-006)
 
 ### M2 — 주간 롤업(G2) ✅ 완료
 - [x] `stats.py` 주차 집계 → `notes/YYYY/Wnn/_index.md` 생성 + `make rollup` ✅
