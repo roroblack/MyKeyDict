@@ -755,7 +755,7 @@ HTML_3D = r"""<!DOCTYPE html>
 <div id="app">
   <div id="graph"></div>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><a href="graph.html">2D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph.html">2D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -835,7 +835,25 @@ const Graph = ForceGraph3D()(elem)
   .linkWidth(0.5)
   .warmupTicks(80)
   .cooldownTicks(60)
-  .onNodeClick(n => { showDetail(n); focusNode(n); });
+  .onNodeClick(n => { showDetail(n); focusNode(n); })
+  .onEngineStop(applyZoomOutCap);
+
+// 스크롤 줌아웃 상한. 3d-force-graph 기본 컨트롤은 줌아웃에 한도가 없어서, 계속 굴리면 노드가 전부
+// 화면 밖(빈 허공)으로 사라질 때까지 멀어질 수 있었다(2026-08-11 사용자 실사용 보고: "화면축소
+// 너무 과하게 됨"). onEngineStop은 3d-force-graph가 실제로 공개하는 콜백(vendor 번들에서 확인,
+// 물리 레이아웃의 warmup+cooldown이 완전히 끝난 시점에 정확히 한 번 불림) — 그 시점 이후에나
+// Graph.controls()의 실제 카메라 컨트롤이 최종 상태로 안정화된다고 보고 여기서 건다.
+// **검증 한계(A-5, 숨기지 않음)**: 이 세션의 브라우저 프리뷰 도구가 이 파일을 열 때 화면이 실제로
+// 합성(compositing)되지 않는 상태였다(스크린샷 자체가 "페이지가 프레임을 합성하지 않음"으로 실패) —
+// 그 결과 requestAnimationFrame이 전혀 안 불리고, 애니메이션 카메라 이동(zoomToFit 포함)도 전혀
+// 적용되지 않아서, onEngineStop이 실제로 불리는지·maxDistance가 실제로 걸리는지를 이 세션에서는
+// 끝까지 직접 확인하지 못했다. 코드는 vendor 번들에 실제 존재하는 API(onEngineStop·controls()·
+// maxDistance 전부 확인됨)로만 구성했지만, 실제 사용자 브라우저(포그라운드에서 정상적으로 프레임을
+// 그리는 상태)에서 재확인이 필요하다.
+function applyZoomOutCap(){
+  const hypots=DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0)).filter(h=>h>0);
+  if(hypots.length) Graph.controls().maxDistance = Math.max(...hypots)*3;
+}
 
 function nodeOf(x){ return typeof x === "object" ? x : byId[x]; }
 let activeTags = new Set();
@@ -877,6 +895,12 @@ function focusNode(node){
   const r=1+dist/Math.hypot(node.x||1,node.y||1,node.z||1);
   Graph.cameraPosition({x:(node.x||0)*r,y:(node.y||0)*r,z:(node.z||0)*r}, node, 1000);
 }
+
+// "전체보기" — zoomToFit은 실제 vendor 번들에 노출된 공개 API(3d-force-graph, 인자: 트랜지션ms,
+// 여백px — extraction: `zoomToFit:function(e,t,n)`가 렌더러의 fitToBbox(bbox,t,n)을 그대로 호출,
+// 추측 아님). 노드 좌표를 직접 계산할 필요 없이 라이브러리가 실제 바운딩박스로 정확히 맞춰준다.
+function fitToView(){ Graph.zoomToFit(1000, 60); }
+document.getElementById("fitBtn").onclick=fitToView;
 
 document.getElementById("s-n").textContent=DATA.nodes.length;
 document.getElementById("s-e").textContent=DATA.links.length;

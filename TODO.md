@@ -76,6 +76,11 @@
 - [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
   innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
   `W = window.innerWidth - 330`이 음수가 될 때 방어 필요.
+- [ ] **[재확인 필요]** 3D 그래프의 "전체보기" 버튼(`Graph.zoomToFit`)과 줌아웃 상한
+  (`onEngineStop`에 건 `Graph.controls().maxDistance`) — 이 세션의 브라우저 프리뷰가 프레임을
+  합성 안 하는 상태라 실제 동작을 끝까지 확인 못 함(코드는 vendor의 실제 API로만 구성돼 있고
+  소스 레벨 회귀 테스트는 통과). 실제 브라우저에서: (1) 스크롤로 멀리 줌아웃해도 상한에서 멈추는지,
+  (2) 그 상태에서 "전체보기" 클릭하면 카메라가 실제로 돌아오는지 확인. 상세: [HISTORY.md](HISTORY.md) 2026-08-11.
 
 ## 예정 (Backlog)
 

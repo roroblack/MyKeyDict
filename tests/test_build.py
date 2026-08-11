@@ -85,6 +85,40 @@ def test_3d_focus_distance_scales_with_layout_not_hardcoded(tmp_path, monkeypatc
     assert "DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0))" in html
 
 
+# ── 3D 줌아웃 무한정 문제 — 스크롤로 계속 멀어지면 노드가 전부 화면 밖(빈 허공)으로 사라질 때까지
+# 갈 수 있었다(2026-08-11, 실사용자 보고: "화면축소 너무 과하게 되고 노드 아무것도 안보이는 화면밖
+# 까지 나가짐"). 상한(maxDistance) + "전체보기" 복귀 버튼 둘 다 추가. ──
+def test_3d_zoom_out_has_layout_relative_cap(tmp_path, monkeypatch):
+    """onEngineStop(레이아웃 물리 시뮬레이션이 완전히 끝난 뒤 정확히 한 번 불리는, vendor 번들이
+    실제로 공개하는 콜백)에 상한 계산을 건다. **검증 한계**: 이 세션의 브라우저 프리뷰가 프레임을
+    합성하지 않는 상태라(스크린샷 자체가 실패) requestAnimationFrame도 애니메이션 카메라 이동도
+    전혀 동작을 안 해서, onEngineStop이 실제로 불리고 maxDistance가 실제로 걸리는지는 이 세션에서
+    끝까지 확인 못 했다 — 여기서는 API가 실제로 존재하고 우리 코드가 올바른 패턴으로 등록했는지만
+    잠근다(vendor 번들 자체에서 onEngineStop 실존 여부 재확인 포함). 실제 사용자 브라우저 재확인 필요."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out = B.render_3d([], [])
+    html = out.read_text(encoding="utf-8")
+    assert ".onEngineStop(applyZoomOutCap)" in html
+    assert "function applyZoomOutCap(){" in html
+    assert "Graph.controls().maxDistance" in html
+    assert "Math.max(...hypots)*3" in html, "고정 상한이 아니라 실제 레이아웃 최대 거리에 비례해야 함"
+    vendor = (B.ROOT / "vendor" / "3d-force-graph.min.js").read_text(encoding="utf-8")
+    assert "onEngineStop:{default:function" in vendor  # kapsule 콜백 prop으로 실제 노출됨(추측 아님)
+
+
+def test_3d_fit_to_view_button_present_and_uses_real_vendor_api(tmp_path, monkeypatch):
+    """zoomToFit은 vendor/3d-force-graph.min.js가 실제로 공개하는 메서드다(추측 API 아님) —
+    vendor 번들 자체에서도 재확인."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out = B.render_3d([], [])
+    html = out.read_text(encoding="utf-8")
+    assert 'id="fitBtn"' in html
+    assert "function fitToView(){ Graph.zoomToFit(1000, 60); }" in html
+    assert 'document.getElementById("fitBtn").onclick=fitToView;' in html
+    vendor = (B.ROOT / "vendor" / "3d-force-graph.min.js").read_text(encoding="utf-8")
+    assert "zoomToFit:function(" in vendor
+
+
 # ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
 def test_daily_review_counts_missing_file_returns_empty(tmp_path):
     assert B.daily_review_counts(tmp_path / "nope.jsonl") == {}
