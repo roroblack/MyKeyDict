@@ -14,8 +14,8 @@
 |---|---|
 | Active phase | `M-Harvest`(워크스페이스 하베스터, HARV-005 승격/휴지통) 완료 — 사용자 지시 |
 | Active plan | `docs/plans/plan_M-Harvest_20260811_1140.md` |
-| Next task | `HARV-003`(중복 병합)/`006`(다른 프로젝트 확장) — 다음 슬라이스, 실 인박스 28건 `harvest-apply` 실행 여부는 사용자 확인 대기 |
-| Current status | `DOING` (M-Harvest) — HARV-001·002·004·005 `DONE`(4/6). HARV-005 dry-run으로 실 인박스 28건(승격0/휴지통28/충돌0) 확인 완료, 실제 실행은 보류(전부 아직 미체크라 실행 시 전부 휴지통행 — 사용자 확인 필요) |
+| Next task | `HARV-003`(중복 병합) 착수 |
+| Current status | `DOING` (M-Harvest) — HARV-001·002·004·005 `DONE`(4/6). 사용자 확인 후 실 인박스 28건에 `harvest-apply` 실제 실행(승격0/휴지통28) — 커밋 `f392da4`, `notes/_inbox/` 빈 상태 확인. 다음 HARV-003 |
 | Last updated | 2026-08-11 |
 
 ---
