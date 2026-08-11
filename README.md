@@ -10,9 +10,11 @@ Obsidian 의 CEO 가 말한 "file over app" 을 그대로 따른다 — 오래 �
 네가 통제하는 파일이어야 하고, 개방 포맷이어야 한다. 그래서:
 
 - **데이터**: 순수 마크다운(YAML frontmatter). Obsidian·VS Code·메모장 등 어디서나 열린다.
-- **시각화**: D3.js 를 `graph.html` 에 **인라인 임베드**. CDN·인터넷·vendor 폴더 불필요.
-  `dist/graph.html` 파일 하나만 있으면 10년 뒤에도 브라우저로 열린다.
-- **로직**: Python 표준 라이브러리 + PyYAML 뿐. 빌드 도구·프레임워크 없음.
+- **시각화**: D3.js·Three.js 를 `graph.html`/`graph-3d.html` 에 **인라인 임베드**(번들은
+  `vendor/`에 커밋해서 보관 — 빌드 시점에 CDN에서 받아오지 않는다). 완성된 HTML은 그 자체로
+  독립적이라 **CDN·인터넷 접속이 전혀 필요 없다** — `dist/graph.html` 파일 하나만 있으면 10년
+  뒤에도 브라우저로 열린다(실제로 네트워크 요청 0건임을 확인함, M4-002).
+- **로직**: Python 표준 라이브러리 + PyYAML 뿐(핵심). 빌드 도구·프레임워크 없음.
 
 ## Obsidian 에서 카피한 것 / 안 한 것
 
@@ -94,6 +96,41 @@ make rollup     # 주차별 _index.md 갱신 (아래 §주간 롤업 참조)
 
 (make 없이) `python scripts/build.py` 처럼 직접 실행해도 된다.
 
+## 사용 시나리오 (처음부터 끝까지)
+
+**1. 첫 설치**
+```bash
+git clone <이 저장소>
+pip install pyyaml
+```
+
+**2. 매일 쓰는 흐름 — 배우고, 보고, 복습한다**
+```bash
+make new T="Gradient Descent" TAGS=optimization LINKS=Backprop   # 배운 걸 노트로 (자동 커밋)
+make build                                                        # dist/graph.html 갱신
+# → 브라우저로 dist/graph.html 열어서 방금 추가한 노드 확인
+
+make review                                                        # 오늘 마감된 걸 복습 (자동 커밋)
+make rollup                                                        # 이번 주 뭘 배웠는지 요약 (자동 커밋)
+```
+`new`·`review`·`rollup` 전부 기본으로 자동 커밋한다 — 손으로 `git add`/`commit` 안 해도 된다.
+매주 한 번씩 `make stats`로 전체 추이를 훑어보면 된다.
+
+**3. (선택) 외부 학습 블로그 한 번에 임포트**
+```bash
+make import-fetch                          # 소스 clone
+make import SRC=sources/DeonLv DRYRUN=1     # 뭐가 생길지 미리보기
+make import SRC=sources/DeonLv              # 실제 생성 + 자동 커밋
+make build                                  # 그래프에 반영
+```
+
+**4. (선택, 옵션) 로컬 AI로 더 보강**
+```bash
+pip install -r requirements-ai.txt
+make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + term 축약
+# term이 바뀌었으면 자동 커밋이 꺼져 있다 — 결과를 확인한 뒤 직접 git add/commit
+```
+
 ## 자동 커밋 (G1)
 
 `new` 와 `review` 는 **기본으로 결과를 자동 git 커밋**한다(manus 프로토타입의 편의성을 이식).
@@ -135,7 +172,17 @@ make rollup     # 주차별 _index.md 갱신 (아래 §주간 롤업 참조)
 - 드래그 = 회전 / 스크롤 = 줌 / 우클릭 드래그 = 이동
 - 노드 클릭 = 카메라 포커스 + 우측 패널에 정의·백링크
 - 노드 색 = 태그(클러스터), 복습 상태는 클릭 시 배지로 표시
-- Three.js 기반(`vendor/3d-force-graph.min.js`)도 인라인 번들 → 인터넷 불필요
+- Three.js 기반(`vendor/three.min.js`·`three-spritetext.min.js`·`3d-force-graph.min.js`)도
+  전부 인라인 번들 → 인터넷 불필요
+
+**빈도 시각화 (G3)** — 사이드바 상단의 **"빈도"** 버튼(2D·3D 둘 다). 누르면 오버레이 패널이 뜬다.
+- **기간 칩**(전체/연/월/주)을 실제 데이터에서 자동으로 만든다. 클릭하면 그 기간으로 범위를 좁힌다.
+- **태그 클라우드**: 그 기간에 등장한 태그를 빈도(글자 크기)로 보여준다. 클릭하면 사이드바의 태그
+  필터와 완전히 같은 방식으로 그래프에 적용된다.
+- **키워드 클라우드**: 연결 수(degree)를 "빈도" 대신 써서 크기를 정한다 — 노드 ID(=term)는 유일해서
+  문자 그대로의 반복 횟수는 항상 1이라, 대신 "얼마나 중심적인 키워드인가"를 보여준다. 클릭하면 그
+  노드로 포커스 이동.
+- 외부 워드클라우드 라이브러리 없이 순수 flex-wrap + font-size로 구현했다(의존성 0 유지).
 
 ## 임포터 (M-Import: DeonLv)
 
@@ -195,7 +242,7 @@ python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
 | `import(deonlv):` | `import(deonlv): 5 notes` |
 | `rollup:` | `rollup: 10 weeks` |
 
-`dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/d3.min.js` 는 영속성을 위해 커밋한다.
+`dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/*.js`(D3·Three.js 등)는 영속성을 위해 전부 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.
 
 ## 의존성

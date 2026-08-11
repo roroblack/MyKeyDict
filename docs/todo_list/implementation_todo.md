@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | **`M-Import-AI` `DONE`**(4/4) — 다음 마일스톤 미정(M-Harvest/M4 마무리 후보) |
-| Active plan | `docs/plans/plan_M-Import-AI_20260810_1752.md` (완료) |
-| Next task | 없음 — 다음 마일스톤 선택 대기. (보류 항목: [plan_M-Import-AI-migration_20260810_1856.md](../plans/plan_M-Import-AI-migration_20260810_1856.md) — 착수는 사용자 지시 대기) |
-| Current status | `DONE` (M-Import-AI) — IMPAI-001~004 완료, 실 65글로 전부 검증. 보고서 2종 [report_20260811_1043.md](../reports/report_20260811_1043.md)(+easy) |
+| Active phase | `M4`(영속성·릴리스 마무리) 착수 — 사용자 지시 |
+| Active plan | (plan_M4 없음 — 남은 task 3개, 계획서 생략하고 바로 진행) |
+| Next task | `M4-002` — 오프라인 영속성 검증(graph.html/graph-3d.html 단독 열기) |
+| Current status | `DOING` (M4) — M4-001만 완료(1/4) |
 | Last updated | 2026-08-10 |
 
 ---
@@ -49,7 +49,7 @@ Update rules:
 | `M-Import` | G4 DeonLv 임포터(규칙 기반, 프레임워크 코어) | `plan_M-Import_20260706_1011.md` | `DONE` | 5/5 |
 | `M-Import-AI` | G4 로컬 모델 보강(옵션) | `plan_M-Import-AI_20260810_1752.md` | `DONE` | 4/4 |
 | `M-Harvest` | G5 워크스페이스 하베스터 | (plan_M-Harvest 예정) | `TODO` | 0/6 |
-| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 예정) | `DOING` | 1/4 |
+| `M4` | 영속성·릴리스 검증(git init) | (plan_M4 없음, task 3개라 생략) | `DOING` | 3/4 |
 
 ---
 
@@ -169,9 +169,9 @@ Hard fences:
 | ID | Status | Task | Done Criteria |
 |---|---|---|---|
 | `M4-001` | `DONE` | 루트 `git init` + 초기 커밋 컨벤션 정립 | 2026-07-03 완료(M1로 당겨옴). main 브랜치, 초기커밋 c164bac, vendor 커밋·dist/prototype gitignore |
-| `M4-002` | `TODO` | 오프라인 영속성 검증(graph.html 단독 열기) | 인터넷 차단 후 열림 확인 |
-| `M4-003` | `TODO` | README 최종화 + 사용 시나리오 문서 | new→build→review→rollup 전체 흐름 |
-| `M4-004` | `TODO` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 프로젝트 슬라이스 완료 표기 |
+| `M4-002` | `DONE` | 오프라인 영속성 검증(graph.html 단독 열기) | 2026-08-11. "인터넷 차단"보다 더 엄격한 방법으로 확인: 실 vault(73노트)로 재빌드 후 브라우저 네트워크 모니터링으로 2D/3D 둘 다 열어봄 — **실제 네트워크 요청 0건**(2D는 자기 자신 file:// 로드 1건뿐, 3D는 그마저도 0건), 그러면서 페이지는 완전히 정상 렌더링(3D는 노드73/연결141/연체48까지 JS로 실제 상태 확인). 정적 grep으로도 교차검증: 빌드된 HTML의 `https://` 문자열은 전부 SVG XML 네임스페이스거나 벤더 코드 안의 저작권/citation 주석뿐, `<script src=`/`<link href=`로 실제 로드를 시도하는 게 하나도 없음 확인 |
+| `M4-003` | `DONE` | README 최종화 + 사용 시나리오 문서 | 2026-08-11. 전체 재검토 중 실제 부정확한 서술 발견·수정: "CDN·인터넷·vendor 폴더 불필요"가 실제로는 `vendor/`가 존재하고 D3·Three.js 번들을 커밋해서 쓰는 것과 모순 — 정확한 서술로 교체. **누락된 M3(빈도 시각화) 섹션 추가**(구현은 됐는데 README에 한 번도 안 적혀 있었음). §사용 시나리오(설치→new→build→review→rollup→선택:import→선택:enrich) 신설 |
+| `M4-004` | `DOING` | 최종 보고서 2종 + 트래커/HISTORY 마감 | 진행 중 |
 
 ---
 
