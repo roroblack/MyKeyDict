@@ -7,6 +7,16 @@
 
 ## 2026-08-12
 
+### SVG viewBox 음수 방어 (`dist/graph.html`)
+
+- `scripts/build.py`의 `const W = window.innerWidth - 330`이 사이드바 폭(330px)보다 좁은 화면에서 음수/0이
+  되어 `<svg viewBox>`가 깨지는 문제(TODO.md에 헤드리스 프리뷰 `innerWidth=0`으로 기록돼 있던 항목).
+  `Math.max(200, window.innerWidth - 330)` / `Math.max(200, window.innerHeight)`로 clamp.
+- 실 브라우저(dev server `http://localhost:8420`, 뷰포트 300x600 → `window.innerWidth=330`, 정확히 clamp가
+  없으면 W=0이 되는 경계값)에서 재현·확인: `#graph`의 `viewBox` 속성이 `"0,0,200,660"`으로 정상 clamp됨.
+- 회귀 테스트 `test_2d_svg_viewbox_clamps_against_negative_width` 추가. pytest 184 passed. `dist/` 재빌드
+  (73노드/263엣지, relink 재보정 결과 반영).
+
 ### relink threshold recalibration and threshold separation
 
 - Added `RELINK_SIM_THRESHOLD = 0.63` to `scripts/relink.py` and injected `sim_threshold` into `plan_relink()` and `do_relink()`. `enrich.LINK_SIM_THRESHOLD = 0.70` remains unchanged for import_deonlv batch topic linking.

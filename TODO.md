@@ -94,9 +94,10 @@
   [plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md).
   term 변경 시 파일명(slug)도 바뀌어 "신규 임포트" 경로로는 기존 파일을 안 건드리고 새 파일만 추가돼
   중복된다 — rename + backlink 갱신 + 커밋 격리를 다루는 별도 마이그레이션 코드가 필요.
-- [ ] (후속, 급하지 않음) `dist/graph.html`의 SVG viewBox 콘솔 에러 — 헤드리스 프리뷰 환경(`window.
-  innerWidth=0`)에서 관찰됨, 실제 사용자 브라우저에서도 재현되는지 미확인. 재현되면 `build.py`의
-  `W = window.innerWidth - 330`이 음수가 될 때 방어 필요.
+- [x] `dist/graph.html`의 SVG viewBox 콘솔 에러 — `W = window.innerWidth - 330`이 사이드바 폭(330)보다
+  좁은 화면(모바일 폭, 헤드리스 프리뷰의 innerWidth=0 등)에서 음수/0이 되던 문제. `Math.max(200, ...)`로
+  clamp. 실 브라우저(dev server, 300x600 뷰포트)에서 innerWidth=330 재현 후 viewBox가 "0,0,200,660"으로
+  정상 clamp되는 것 확인. 회귀 테스트 추가, pytest 184 passed. ✅
 - [ ] **[재확인 필요]** 3D 그래프의 "전체보기" 버튼(`Graph.zoomToFit`)과 줌아웃 상한
   (`onEngineStop`에 건 `Graph.controls().maxDistance`) — 이 세션의 브라우저 프리뷰가 프레임을
   합성 안 하는 상태라 실제 동작을 끝까지 확인 못 함(코드는 vendor의 실제 API로만 구성돼 있고

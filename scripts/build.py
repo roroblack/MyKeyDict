@@ -399,7 +399,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <script>
 const DATA = __DATA__;
 const REVIEW_LOG = __REVIEW_LOG__;  // {"YYYY-MM-DD": 그날 복습 횟수, ...} — .review_log.jsonl 집계(build.py)
-const W = window.innerWidth - 330, H = window.innerHeight;
+const W = Math.max(200, window.innerWidth - 330), H = Math.max(200, window.innerHeight);
 const byId = {}; DATA.nodes.forEach(n=>byId[n.id]=n);
 const palette = d3.scaleOrdinal(d3.schemeTableau10);
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}

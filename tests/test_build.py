@@ -144,6 +144,15 @@ def test_graph_search_query_null_field_does_not_coerce_to_zero(tmp_path, monkeyp
         assert "actual=Number(n[field]);" not in html  # null 체크 없이 바로 Number() 하던 옛 코드로 되돌아가면 안 됨
 
 
+def test_2d_svg_viewbox_clamps_against_negative_width(tmp_path, monkeypatch):
+    """window.innerWidth가 사이드바 폭(330)보다 좁으면(예: 모바일 폭, 헤드리스 프리뷰의 innerWidth=0)
+    W가 음수가 되어 viewBox가 깨진다 — 최소값으로 clamp해 방어한다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    html = B.render([], []).read_text(encoding="utf-8")
+    assert "const W = Math.max(200, window.innerWidth - 330)" in html
+    assert "H = Math.max(200, window.innerHeight)" in html
+
+
 # ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
 def test_daily_review_counts_missing_file_returns_empty(tmp_path):
     assert B.daily_review_counts(tmp_path / "nope.jsonl") == {}
