@@ -119,6 +119,31 @@ def test_3d_fit_to_view_button_present_and_uses_real_vendor_api(tmp_path, monkey
     assert "zoomToFit:function(" in vendor
 
 
+def test_graph_search_query_syntax_is_embedded_in_2d_and_3d(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out_2d = B.render([], [])
+    out_3d = B.render_3d([], [])
+    html_2d = out_2d.read_text(encoding="utf-8")
+    html_3d = out_3d.read_text(encoding="utf-8")
+    for html in (html_2d, html_3d):
+        assert "function matchesQuery(n,query){" in html
+        assert "^(due|ease|lapses|reps|degree)(>=|<=|>|<)(.+)$" in html
+        assert 'placeholder="키워드 검색… (tag:x, ease<2 등)"' in html
+        assert "function passNode(n){" in html
+
+
+def test_graph_search_query_null_field_does_not_coerce_to_zero(tmp_path, monkeypatch):
+    """`due`는 review가 아직 없는 노드에서 JSON null일 수 있다(V.days_until_review가 None을 그대로
+    반환). JS의 Number(null)은 0이라(NaN이 아님) "값 없으면 통과시킨다"는 원래 의도의 방어 코드
+    (Number.isFinite 체크)를 그냥 지나쳐버려서, review 없는 노드가 `due<5`·`due<=0` 같은 조건에
+    엉뚱하게 걸릴 뻔했다 — null/undefined를 Number() 변환 전에 먼저 걸러내는지 잠근다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"),
+                 B.render_3d([], []).read_text(encoding="utf-8")):
+        assert "if(raw===null||raw===undefined) return true;" in html
+        assert "actual=Number(n[field]);" not in html  # null 체크 없이 바로 Number() 하던 옛 코드로 되돌아가면 안 됨
+
+
 # ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
 def test_daily_review_counts_missing_file_returns_empty(tmp_path):
     assert B.daily_review_counts(tmp_path / "nope.jsonl") == {}

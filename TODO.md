@@ -9,6 +9,8 @@
 
 ## 완료 (Done)
 
+- [x] 그래프 검색창 쿼리 문법 추가 (`tag:` 및 `due`/`ease`/`lapses`/`reps`/`degree` 비교)
+
 - [x] 프로젝트 현황 분석 (claude/manus 프로토타입 비교)
 - [x] 거버넌스 도입 — RULE.md / HISTORY.md / docs 4-folder
 - [x] 통합 설계서 작성 (integration_overview) — 베이스=keyword-vault, 이식 G1~G3

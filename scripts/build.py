@@ -359,7 +359,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <span>연결 <b id="s-e">0</b></span>
       <span>연체 <b id="s-o" style="color:var(--overdue)">0</b></span>
     </div>
-    <input type="search" id="q" placeholder="키워드 검색…" autocomplete="off">
+    <input type="search" id="q" placeholder="키워드 검색… (tag:x, ease<2 등)" autocomplete="off">
     <div id="tagfilters"></div>
     <hr>
     <div id="detail">
@@ -467,14 +467,36 @@ tags.forEach(t=>{
   tf.appendChild(c);
   tagChipEls[t]=c;
 });
-function applyFilter(){
-  const q=document.getElementById("q").value.trim().toLowerCase();
-  node.classed("dim",d=>{
-    const tagHit=activeTags.size===0||activeTags.has(d.tag);
-    const qHit=!q||d.id.toLowerCase().includes(q);
-    return !(tagHit&&qHit);
+function matchesQuery(n,query){
+  return query.split(/\s+/).filter(Boolean).every(token=>{
+    const tagMatch=token.match(/^tag:(.+)$/i);
+    if(tagMatch){
+      const value=tagMatch[1].toLowerCase();
+      return String(n.tag).toLowerCase()===value||
+        (Array.isArray(n.tags)&&n.tags.some(t=>String(t).toLowerCase()===value));
+    }
+    const numberMatch=token.match(/^(due|ease|lapses|reps|degree)(>=|<=|>|<)(.+)$/i);
+    if(numberMatch){
+      const value=Number(numberMatch[3]);
+      if(!Number.isFinite(value)) return true;
+      const field=numberMatch[1].toLowerCase(), op=numberMatch[2], raw=n[field];
+      if(raw===null||raw===undefined) return true;  // due 등은 null일 수 있다 — Number(null)===0이라 그냥 두면 0으로 잘못 걸림
+      const actual=Number(raw);
+      if(!Number.isFinite(actual)) return true;
+      if(op===">") return actual>value;
+      if(op==="<") return actual<value;
+      if(op===">=") return actual>=value;
+      return actual<=value;
+    }
+    return n.id.toLowerCase().includes(token.toLowerCase());
   });
 }
+function passNode(n){
+  const query=document.getElementById("q").value.trim();
+  const tagHit=activeTags.size===0||activeTags.has(n.tag);
+  return tagHit&&(!query||matchesQuery(n,query));
+}
+function applyFilter(){ node.classed("dim",d=>!passNode(d)); }
 document.getElementById("q").addEventListener("input",applyFilter);
 
 const adj={};
@@ -761,7 +783,7 @@ HTML_3D = r"""<!DOCTYPE html>
       <span>연결 <b id="s-e">0</b></span>
       <span>연체 <b id="s-o" style="color:var(--overdue)">0</b></span>
     </div>
-    <input type="search" id="q" placeholder="키워드 검색…" autocomplete="off">
+    <input type="search" id="q" placeholder="키워드 검색… (tag:x, ease<2 등)" autocomplete="off">
     <div id="tagfilters"></div>
     <div class="hint">드래그 회전 · 스크롤 줌 · 우클릭드래그 이동 · 노드 클릭 포커스</div>
     <hr>
@@ -857,11 +879,34 @@ function applyZoomOutCap(){
 
 function nodeOf(x){ return typeof x === "object" ? x : byId[x]; }
 let activeTags = new Set();
+function matchesQuery(n,query){
+  return query.split(/\s+/).filter(Boolean).every(token=>{
+    const tagMatch=token.match(/^tag:(.+)$/i);
+    if(tagMatch){
+      const value=tagMatch[1].toLowerCase();
+      return String(n.tag).toLowerCase()===value||
+        (Array.isArray(n.tags)&&n.tags.some(t=>String(t).toLowerCase()===value));
+    }
+    const numberMatch=token.match(/^(due|ease|lapses|reps|degree)(>=|<=|>|<)(.+)$/i);
+    if(numberMatch){
+      const value=Number(numberMatch[3]);
+      if(!Number.isFinite(value)) return true;
+      const field=numberMatch[1].toLowerCase(), op=numberMatch[2], raw=n[field];
+      if(raw===null||raw===undefined) return true;  // due 등은 null일 수 있다 — Number(null)===0이라 그냥 두면 0으로 잘못 걸림
+      const actual=Number(raw);
+      if(!Number.isFinite(actual)) return true;
+      if(op===">") return actual>value;
+      if(op==="<") return actual<value;
+      if(op===">=") return actual>=value;
+      return actual<=value;
+    }
+    return n.id.toLowerCase().includes(token.toLowerCase());
+  });
+}
 function passNode(n){
-  const q = document.getElementById("q").value.trim().toLowerCase();
-  const tagHit = activeTags.size===0 || activeTags.has(n.tag);
-  const qHit = !q || n.id.toLowerCase().includes(q);
-  return tagHit && qHit;
+  const query=document.getElementById("q").value.trim();
+  const tagHit=activeTags.size===0||activeTags.has(n.tag);
+  return tagHit&&(!query||matchesQuery(n,query));
 }
 function applyFilter(){
   Graph.nodeVisibility(passNode)

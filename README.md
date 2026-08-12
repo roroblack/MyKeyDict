@@ -192,6 +192,8 @@ make relink DRYRUN=1
 
 ## 그래프 사용법
 
+검색창은 `tag`, `due`, `ease`, `lapses`, `reps`, `degree` 필드의 비교식(`>`, `<`, `>=`, `<=`)과 태그 조건을 지원한다. 예를 들어 `tag:ml ease<2`처럼 공백으로 묶으면 모든 조건을 만족하는 노드만 남는다.
+
 `build` 하면 두 파일이 생긴다. 우상단 링크로 서로 오간다.
 
 **2D (`dist/graph.html`)**
