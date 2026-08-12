@@ -79,6 +79,12 @@
 
 ## 지금 할 일 (Now)
 
+- [x] **relink threshold recalibration**: `RELINK_SIM_THRESHOLD=0.63` 신설(0.70은 import_deonlv용으로 그대로 유지),
+  `sim_threshold` 파라미터 주입. Codex 구현 후 Claude가 실 볼트에 직접 적용·검증: `--dry-run`이 예측 엣지셋과
+  일치, `--no-commit` 적용 후 노트 51개 갱신, `build.py` 재생성 결과 **73노드/263엣지, 고립 20→5** (예측치와 정확히 일치).
+  남은 5개(Function Calling·Tool·ReAct·NAVER 뉴스분류·Vector DB/RAG·번역모델구조·트랜스포머)는 볼트 내 근접 주제
+  없어 의도적 고립. pytest 183 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-12 ✅
+
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
   전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"

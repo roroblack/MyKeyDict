@@ -65,6 +65,19 @@ def test_symmetric_write_and_marker_replacement_are_idempotent(tmp_path):
     assert {p: p.read_bytes() for p in (a, b)} == before
 
 
+def test_custom_sim_threshold_is_injected(tmp_path):
+    notes = tmp_path / "notes"
+    _write(notes / "a.md", "A", "same")
+    _write(notes / "b.md", "B", "same")
+    provider = _FakeEmbedProvider([[1, 0], [0.8, 0.6]])
+
+    high = R.plan_relink(notes, provider, sim_threshold=0.81)
+    low = R.plan_relink(notes, provider, sim_threshold=0.80)
+
+    assert high["pairs"] == []
+    assert [(a, b) for a, b, _ in low["pairs"]] == [("A", "B")]
+
+
 def test_provider_fallbacks_and_empty_vault_do_not_write(tmp_path):
     notes = tmp_path / "notes"
     assert R.plan_relink(notes, None)["updates"] == []

@@ -17,6 +17,13 @@ START = "<!-- relink:start -->"
 END = "<!-- relink:end -->"
 MANAGED_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.DOTALL)
 
+# Relink-specific calibration on the 73-note vault using KURE-v1 pairwise scores:
+# 0.70 resolved 0/20 isolated notes (38 edges), while 0.63 resolved 15/20
+# (173 edges, 5 still isolated). 0.63 is the knee: 0.62 adds 34 edges but
+# resolves no additional isolated notes. The remaining 5 notes are intentionally
+# left isolated because the vault has no close matching topics for them.
+RELINK_SIM_THRESHOLD = 0.63
+
 
 def _note(path):
     raw = path.read_text(encoding="utf-8")
@@ -65,7 +72,8 @@ def _replace_section(body, terms):
     return new_body
 
 
-def plan_relink(notes_dir=NOTES, embed_provider=None):
+def plan_relink(notes_dir=NOTES, embed_provider=None,
+                sim_threshold=RELINK_SIM_THRESHOLD):
     """읽기만 하며 relink가 바꿀 본문을 계산한다."""
     notes = [n for p in V.iter_note_paths(notes_dir) if (n := _note(p)) is not None]
     empty = {"updates": [], "unchanged": [], "pairs": [], "notes": len(notes), "available": False}
@@ -86,7 +94,7 @@ def plan_relink(notes_dir=NOTES, embed_provider=None):
                 continue
             if b["term"] in manual[i] or a["term"] in manual[j]:
                 continue
-            if float(sims[i][j]) >= EN.LINK_SIM_THRESHOLD:
+            if float(sims[i][j]) >= sim_threshold:
                 desired[i].add(b["term"])
                 desired[j].add(a["term"])
                 empty["pairs"].append((a["term"], b["term"], float(sims[i][j])))
@@ -103,9 +111,10 @@ def plan_relink(notes_dir=NOTES, embed_provider=None):
     return empty
 
 
-def do_relink(notes_dir=NOTES, embed_provider=None):
+def do_relink(notes_dir=NOTES, embed_provider=None,
+              sim_threshold=RELINK_SIM_THRESHOLD):
     """plan_relink 결과를 실제 파일에 반영한다."""
-    plan = plan_relink(notes_dir, embed_provider)
+    plan = plan_relink(notes_dir, embed_provider, sim_threshold)
     for path, content in plan["updates"]:
         path.write_text(content, encoding="utf-8")
     return plan
@@ -115,7 +124,7 @@ def main():
     dry_run = "--dry-run" in sys.argv
     do_commit = "--no-commit" not in sys.argv
     provider = EN.EmbedProvider()
-    plan = plan_relink(NOTES, provider)
+    plan = plan_relink(NOTES, provider, RELINK_SIM_THRESHOLD)
     if not plan["available"]:
         print("[relink] 임베딩 모델을 사용할 수 없어 종료합니다 — 아무것도 쓰지 않음(I-6).")
         return

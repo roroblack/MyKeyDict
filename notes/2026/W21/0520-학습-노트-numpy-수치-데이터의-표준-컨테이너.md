@@ -21,3 +21,9 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/analysis/day0520_numpy.
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[0520-0522 회고: NumPy·Pandas 데이터 전처리 3일]]
+- [[데이터를 '읽는' 한 주 — numpy에서 시각화까지, 5주차 회고]]
+<!-- relink:end -->

@@ -25,4 +25,5 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/python/abstraction.html
 <!-- relink:start -->
 ## 관련 (자동)
 - [[파이썬 dict 완전 분석: 해시 테이블부터 CPython 내부까지]]
+- [[파이썬은 정말 “한 줄씩” 실행되는가 ─ 인터프리터·바이트코드·__pycache__ 추적기]]
 <!-- relink:end -->

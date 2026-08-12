@@ -21,3 +21,9 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/crawling/day0515_dynami
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[0514 학습 노트: 정적 크롤링 — HTML 트리에서 값을 꺼내 MySQL 로 흘려보내기]]
+- [[3주차 학습 회고 (0511~0515): MySQL · 정적 크롤링 · 동적 크롤링 — "데이터를 어떻게 안전하게 저장하고 꺼내며 외부에서 가져오는가"]]
+<!-- relink:end -->

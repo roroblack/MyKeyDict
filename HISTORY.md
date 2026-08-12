@@ -7,6 +7,14 @@
 
 ## 2026-08-12
 
+### relink threshold recalibration and threshold separation
+
+- Added `RELINK_SIM_THRESHOLD = 0.63` to `scripts/relink.py` and injected `sim_threshold` into `plan_relink()` and `do_relink()`. `enrich.LINK_SIM_THRESHOLD = 0.70` remains unchanged for import_deonlv batch topic linking.
+- KURE-v1 measurements on 2,628 cross-topic/no-topic pairs from the 73-note vault: 0.70 produced 38 edges and resolved 0 isolated notes (20 remained); 0.64 produced 141 edges and resolved 13 (7 remained); 0.63 produced 173 edges and resolved 15 (5 remained). At 0.62, 34 more edges appeared but no additional isolated note was resolved, establishing 0.63 as the knee. The remaining 5 are intentionally isolated because no close matching topics exist in the vault.
+- Codex's sandboxed environment could not download KURE-v1 (`WinError 10013`, network policy), so it implemented the code/tests/docs but could not apply the change to the real vault or verify the isolated-count drop itself.
+- Claude then ran the verification directly (model access available in this session): `python scripts/relink.py --dry-run` matched the predicted edge set exactly, `python scripts/relink.py --no-commit` applied it (51 note files updated, symmetric `## 관련 (자동)` wikilinks via the existing marker mechanism), and `python scripts/build.py` rebuilt the graph confirming **73 nodes / 263 edges, isolated 20 → 5** — the exact predicted result. The 5 remaining isolated notes (Function Calling·Tool·ReAct 에이전트 루프, NAVER 뉴스 카테고리 분류, Vector DB·RAG·LangChain, 번역 모델 구조, 트랜스포머) match the predicted list precisely.
+- pytest: 183 passed after the change.
+
 ### 문서 갱신 누락 점검 (R0-2 감사) — 사용자 요청
 
 사용자가 "버그 리포트도 잘 하고 있지? 문서화 안되거나 갱신 누락된 문서들 잇나 체크"로 요청해

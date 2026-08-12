@@ -20,3 +20,9 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/llm/day0709_react_comme
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[11주차 회고 — LLM을 만드는 쪽에서 쓰는 쪽으로]]
+- [[승승장구몰 AI 커머스 에이전트 통합 캡스톤 — 28개 실습을 하나의 앱으로]]
+<!-- relink:end -->

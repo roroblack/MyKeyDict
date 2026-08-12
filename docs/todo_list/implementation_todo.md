@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | M-Harvest 5/6 중단 이후, "진행 원장 & 다음 아이디어" 아티팩트 제안 항목들을 순서대로 구현 중(히트맵→relink→우선순위 큐→쿼리검색→journal 전부 완료) |
+| Active phase | Relink 임계값 재보정 완료(0.63). 커밋 대기 중 — 나머지는 앞서 완료된 아이디어 백로그 항목 결정 대기 |
 | Active plan | 없음(계획서 없는 애드혹 기능들 — `docs/reports/`에 정식 마일스톤 보고서 2종은 안 만듦, 이 트래커+HISTORY.md로만 추적. 3D 재확인·HARV-006만 정식 후속 항목) |
-| Next task | 남은 아이디어 후보(읽은 글 하이라이트 하베스팅·"실험적" 항목)는 착수 안 함 — 사용자 결정 대기. `HARV-006`(스캔범위 재확인 필요)도 별도로 대기 |
-| Current status | 코드는 전부 커밋됨(`3423559`까지). GitHub push는 미실행(사용자 확인 대기) — `git log origin/main..HEAD`로 실측: `6de951a`(08-11 15:53)부터 9개 커밋이 안 밀림. **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
+| Next task | relink 재보정 커밋 후, 남은 아이디어 후보(읽은 글 하이라이트·"실험적" 항목) 착수 여부는 사용자 결정 대기. `HARV-006`(스캔범위 재확인 필요)도 대기 |
+| Current status | relink 재보정: 코드+실 볼트 적용+빌드 검증 완료(고립 20→5, pytest 183 passed), 아직 미커밋. 그 외 코드는 전부 커밋됨(`3423559`까지). GitHub push는 미실행(사용자 확인 대기) — `git log origin/main..HEAD`로 실측: `6de951a`(08-11 15:53)부터 9개 커밋이 안 밀림. **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
 | Last updated | 2026-08-12 |
 
 ---
@@ -52,7 +52,7 @@ Update rules:
 | `M4` | 영속성·릴리스 검증(git init) | (plan_M4 없음, task 3개라 생략) | `DONE` | 4/4 |
 | `Review` | 복습 히트맵·leech·우선순위 큐 | 사용자 지시(Anki 아이디어, 2026-08-11~12) | `DONE` | `.review_log.jsonl`+`lapses`+히트맵 패널, `priority` 정렬. 실 볼트 검증 완료 |
 | `Graph-UI` | 3D 전체보기/줌아웃 상한 + 검색 쿼리 문법 | 사용자 보고 + 진행현황 아이디어(2026-08-11~12) | `DONE`(3D 검증 미완료) | 2D는 기존 완료, 3D 재확인 필요(TODO.md), 쿼리 문법(`tag:`/`due`/`ease`/`lapses`/`reps`/`degree`)은 실 볼트 검증 완료 |
-| `Relink` | 볼트 전체 임베딩 재연결 | 진행현황 아이디어(사용자 승인, Codex CLI 구현) | `DONE` | 실 볼트 dry-run(25쌍/27개)+실행 완료, 고립노드 34→20 |
+| `Relink` | 볼트 전체 임베딩 재연결 및 임계값 재보정 | 사용자 지시(2026-08-12) | `DONE` | `RELINK_SIM_THRESHOLD=0.63` 신설. 실 볼트 적용 완료, 고립 20→5, pytest 183 passed |
 | `Journal` | 데일리 노트 → M-Harvest 인박스 캡처 | 진행현황 아이디어(사용자 지시, Codex CLI 구현) | `DONE` | 기존 write_inbox/워터마크 재사용, 실 볼트 검증+원상복구 완료 |
 
 ---
@@ -199,6 +199,8 @@ Hard fences:
 ---
 
 ## 6. Progress Log
+
+| 2026-08-12 (relink threshold recalibration) | Codex + Claude | **완료**. Codex가 `RELINK_SIM_THRESHOLD=0.63` 신설, `sim_threshold` 파라미터 주입, 커스텀 임계값 테스트 추가(Codex 샌드박스는 KURE-v1 다운로드 차단으로 실 볼트 검증 불가). Claude가 이어서 실제 검증 수행: `--dry-run`(예측 엣지셋 일치) → `--no-commit` 적용(노트 51개 갱신) → `build.py` 재생성(73노드/263엣지, **고립 20→5**, 예측치와 정확히 일치). pytest 183 passed. `enrich.LINK_SIM_THRESHOLD`(0.70)는 미변경. |
 
 | Date | Actor | Change |
 |---|---|---|
