@@ -24,6 +24,13 @@ import urllib.error
 DEFAULT_EMBED_MODEL = "nlpai-lab/KURE-v1"
 DEFAULT_LLM_HOST = "http://127.0.0.1:11434"
 DEFAULT_LLM_MODEL = "gemma4:e4b"
+# M-Import-AI Layer 1(IMPAI-002) topic 간 자동 연결 임계값. import_deonlv.py(같은 배치 내 연결)와
+# relink.py(볼트 전체 재연결) 둘 다 이 값을 쓴다. 실 vault(65글, sources/DeonLv, 2026-08-10)로
+# 실측해 정한 값(추측 아님, A-2) — 0.71 이상 상위 20쌍은 육안 확인 결과 전부 의미 있는 연결(예: 같은
+# 날짜의 학습노트/회고 짝, 같은 개념(PCA·검증 등)을 다루는 글끼리). 반면 0.60~0.61 구간만 봐도
+# 61쌍이 몰려있고 태반이 "둘 다 ML 관련 부트캠프 글"이라는 정도의 억지 매칭(예: "Matplotlib·Seaborn"
+# <-> "MySQL DBMS 입문" 0.610) — 정밀도 우선으로 0.71에 가깝게 보수적으로 잡는다.
+LINK_SIM_THRESHOLD = 0.7
 
 
 class EmbedProvider:

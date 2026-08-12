@@ -51,8 +51,7 @@ TRASH_DIR = ROOT / ".trash" / "harvest"
 CONVENTIONAL_RE = re.compile(r"^(\w+)(?:\(([^)]+)\))?:\s*(.+)$")
 # render_inbox_md()가 쓰는 체크리스트 줄 형식과 정확히 맞물려야 한다("- [ ] [[term]] — tags, date (origin)").
 CHECKBOX_RE = re.compile(r"^- \[([ xX])\] \[\[(.+?)\]\] — .+ \(([^()]+)\)\s*$")
-# notegen.render_note()가 쓰는 본문 형식("## 정의\n{definition}\n\n## 연결\n...")과 맞물려야 한다.
-DEFINITION_RE = re.compile(r"## 정의\s*\n(.*?)(?:\n##|\Z)", re.DOTALL)
+# 정의 섹션 추출은 vault.py의 공용 헬퍼를 사용한다.
 
 # HARV-003(중복 병합) 임계값. **주의(A-4)**: CATEGORY_SIM_THRESHOLD/LINK_SIM_THRESHOLD(import_deonlv.py)와
 # 달리 이 값은 "진짜 중복" 실사례로 보정한 게 아니다 — 실 vault(73노트) vs 실 하베스트 후보(28개, 이
@@ -287,14 +286,8 @@ def _strip_status(raw):
     return f"---\n{fm}\n---\n{split[1]}"
 
 
-def _extract_definition(body):
-    """노트 본문에서 "## 정의" 섹션 텍스트만 뽑는다(notegen.render_note()가 쓰는 고정 형식 의존).
-
-    형식이 안 맞는 노트(예: 직접 손으로 다르게 쓴 노트)를 만나도 예외를 던지지 않고 빈 문자열을
-    반환한다 — HARV-003 중복 판정은 term만으로도 어느 정도 동작해야 한다(A-4, 형식 강제 안 함).
-    """
-    m = DEFINITION_RE.search(body)
-    return m.group(1).strip() if m else ""
+# 기존 private 이름은 외부/기존 테스트 호환을 위해 별칭만 남긴다.
+_extract_definition = V.extract_definition
 
 
 def find_duplicates(promote, notes_dir, embed_provider):
@@ -321,7 +314,7 @@ def find_duplicates(promote, notes_dir, embed_provider):
         meta = yaml.safe_load(split[0]) or {}
         if not meta.get("term"):
             continue
-        existing.append((p, meta["term"], _extract_definition(split[1])))
+        existing.append((p, meta["term"], V.extract_definition(split[1])))
     if not existing:
         return promote, []
 
@@ -331,7 +324,7 @@ def find_duplicates(promote, notes_dir, embed_provider):
         split = V.split_frontmatter(raw)
         meta = yaml.safe_load(split[0]) or {}
         cand_terms.append(meta.get("term", ""))
-        cand_texts.append(f"{meta.get('term', '')} {_extract_definition(split[1])}")
+        cand_texts.append(f"{meta.get('term', '')} {V.extract_definition(split[1])}")
     existing_texts = [f"{t} {d}" for _, t, d in existing]
 
     emb_existing = embed_provider.embed(existing_texts)

@@ -5,6 +5,49 @@
 
 ---
 
+## 2026-08-12
+
+### 볼트 전체 재연결(relink) — Codex CLI에 구현 위임, 실데이터 dry-run 검증
+- 전날 진행 현황 정리 아티팩트에서 제안했던 다음 아이디어 중 "볼트 전체 재연결" 설계를 사용자가
+  요청해 상세히 작성해뒀었다(실측: 볼트 73노트 중 34개 완전 고립 — topic 기반 링크는 배치 단위로만
+  작동하고, 배치 간 임베딩 연결(`ai_links`)은 실제 65노트에 한 번도 적용된 적이 없었고, M-Harvest
+  승격 노트는 링크가 항상 빈 배열로 태어난다는 게 원인). 사용자가 "다음 작업 코덱스 시켜서 ㄱ"로
+  구현을 지시 — 이미 승인된 설계를 그대로 **OpenAI Codex CLI**(`codex exec -s workspace-write`,
+  이번엔 읽기전용이 아니라 실제 코드 작성 권한)에 위임했다.
+- **Codex가 구현한 것**: `scripts/relink.py` 신규 — `plan_relink`/`do_relink` 분리(파일 I/O 없는
+  판단과 실제 쓰기를 나눈 이 프로젝트의 표준 패턴), `enrich.EmbedProvider`(KURE-v1) 재사용,
+  `enrich.LINK_SIM_THRESHOLD`(0.7, IMPAI-002에서 실측한 값 — `import_deonlv.py`에 있던 상수를
+  `enrich.py`로 옮겨 relink.py와 공유하도록 리팩터), topic 같으면 스킵·기존 수동 링크 존중·대칭
+  쓰기·`<!-- relink:start/end -->` 마커로 안전하게 찾아 교체(제목 문자열 매칭 아님, idempotent),
+  frontmatter는 안 건드림 — 설계서에 적어둔 대로 정확히 구현됐다. `scripts/vault.py`에
+  `extract_definition()` 공용 헬퍼 신설(harvest.py의 기존 `_extract_definition`을 별칭으로 남겨
+  하위호환 유지). 단위 테스트 4케이스(`tests/test_relink.py`, 가짜 provider로 결정적 검증).
+  Makefile `relink` 타깃 + README `## 재연결` 절 + 커밋 컨벤션 표.
+- **검토 중 내가 고친 것 1건**: `LINK_SIM_THRESHOLD`를 `enrich.py`로 옮기면서, 그 값의 실측 근거를
+  설명하던 상세 주석(0.71 이상 20쌍 육안검증 vs 0.60~0.61대 억지매칭 61쌍 등, IMPAI-002의 실제
+  증거)이 옛 위치(`import_deonlv.py`)에 고아로 남고 새 위치(`enrich.py`)엔 한 줄짜리 요약만 있었다
+  — 근거 있는 임계값이라는 게 이 프로젝트에서 중요한 부분이라(A-2/A-4), 상세 주석을 실제 상수가
+  있는 `enrich.py`로 옮기고 `import_deonlv.py`엔 옮겼다는 안내만 남겼다.
+- **검토 중 못 고친 것**: Codex의 sandbox 프로세스가 `.pytest-tmp/`·`.pytest-tmp-relink/`·
+  `.pytest-tmp-relink2/`·`.pytest-tmp2/` 4개 빈 스크래치 디렉터리를 프로젝트 루트에 남겼는데,
+  `rm -rf`·PowerShell `Remove-Item -Force`·`takeown`·`icacls`·`cmd /c rd` 전부 "액세스가 거부됨"으로
+  실패했다 — 일반 사용자 권한으로는 못 지우는 상태(sandbox가 제한된 토큰으로 만든 것으로 추정).
+  깃에는 안 잡히지만(추적 안 됨, 커밋될 위험 없음) 실제로 지워지진 않았다는 걸 숨기지 않는다.
+- **실데이터 검증(H-1)**: `python scripts/relink.py --dry-run`을 실제 볼트에 실행 — **노트 73개,
+  새 연결 25쌍, 변경 27개**. 결과 예시를 육안 확인하니 전부 의미 있는 짝이었다(예: "Pandas 이상값
+  탐지" ↔ "Matplotlib·Seaborn 시각화" ↔ "5주차 회고", "파이썬 머신러닝: model.fit()" ↔ "결정트리
+  분석" ↔ "AI 모델 검증" 등 — 같은 학습 주간·같은 개념을 다루는 글끼리 정확히 묶였다).
+- **정직하게 남긴 결과(A-5)**: 이 기능을 제안할 때 예로 들었던 정확히 그 쌍("LLM 개념과 API"
+  ↔ "Vector DB·RAG·LangChain")은 **이번에도 연결되지 않았다** — 직접 계산해보니 실제 유사도가
+  0.533으로 임계값(0.7)에 한참 못 미쳤다. 둘 다 topic 필드가 없어 topic-skip 때문도 아니고, 코드
+  버그도 아니다 — "트랜스포머/BERT 파인튜닝 기초"와 "RAG로 벡터DB 검색을 LLM에 붙이는 아키텍처"가
+  실제로는 임베딩 관점에서 그 정도로 가깝지 않다는, 정밀도 우선 설계의 정직한 결과다. 예로 들었던
+  쌍 하나가 안 풀렸다고 기능이 잘못된 게 아니라 — 볼트 전체로 보면 25쌍이 새로 이어지는 실질적
+  개선이 있었다는 걸 균형 있게 남긴다.
+- pytest **171 passed**(167+4). `--dry-run`만 실행했고 실제 반영(비-dry-run)은 안 함 — 여러 실제
+  노트 파일을 한꺼번에 바꾸는 작업이라 사용자 확인 후 진행. 코드는 아직 커밋 전(리뷰 중 수정한 게
+  있어 검증 끝난 뒤 한 번에 커밋 예정). 폴백/하드코딩: 없음.
+
 ## 2026-08-11
 
 ### 3D "전체보기" 복귀 버튼 + 줌아웃 상한 — 검증 미완료로 남긴 사례

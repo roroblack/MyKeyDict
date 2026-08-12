@@ -28,6 +28,8 @@ NOTES = ROOT / "notes"
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
 # 본문 [[위키링크]] (표시 텍스트 `[[Term|표시]]` 형태도 인식, 표시 텍스트는 버림).
 WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
+# 노트 본문에서 비교에 사용할 정의 섹션.
+DEFINITION_RE = re.compile(r"## 정의\s*\n(.*?)(?:\n##|\Z)", re.DOTALL)
 
 _SLUG_STRIP_RE = re.compile(r"[^\w\s-]")
 _SLUG_WS_RE = re.compile(r"[\s_]+")
@@ -81,6 +83,16 @@ def split_frontmatter(raw):
     if not m:
         return None
     return m.group(1), m.group(2)
+
+
+def extract_definition(body):
+    """본문에서 ``## 정의`` 섹션 본문을 추출한다.
+
+    형식이 다른 손글씨 노트도 안전하게 건너뛸 수 있도록 없으면 빈 문자열을
+    반환한다. 임베딩 비교가 필요한 harvest/relink 공통 규칙이다.
+    """
+    m = DEFINITION_RE.search(body)
+    return m.group(1).strip() if m else ""
 
 
 def days_until_review(review, today=None):

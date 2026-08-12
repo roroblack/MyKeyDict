@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply
+.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply relink
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -66,3 +66,9 @@ harvest:
 #   make harvest-apply NOCOMMIT=1
 harvest-apply:
 	@python scripts/harvest.py --apply $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit) $(if $(DEDUP),--dedup)
+
+# 볼트 전체 의미 연결 재계산. 먼저 DRYRUN=1로 결과를 확인한다.
+#   make relink DRYRUN=1
+#   make relink NOCOMMIT=1
+relink:
+	@python scripts/relink.py $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)

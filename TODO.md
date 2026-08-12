@@ -62,6 +62,11 @@
   최근 16주 히트맵(GitHub 기여도 그래프 스타일) + lapses 상위 골칫거리 노트 목록(클릭→포커스).
   이 로그 도입 **이전** 복습 기록은 소급 복원 불가(명시). 2D·3D 브라우저에서 실제 클릭해 렌더링
   확인. pytest 17케이스 추가, 누적 165 passed. 상세: [HISTORY.md](HISTORY.md) 2026-08-11 ✅
+- [x] **볼트 전체 재연결(relink)**(설계는 사용자 승인 후 Codex CLI에 구현 위임): KURE-v1 의미
+  비교로 topic 간 연결을 재계산하고, 본문 관리 구간(`<!-- relink:start/end -->`)에 양방향
+  위키링크를 idempotent하게 기록. **실데이터**: 실 볼트 dry-run → 새 연결 25쌍/변경 27개, 예시
+  전부 육안 확인상 타당. pytest 171 passed. 실제 반영(비-dry-run)은 사용자 확인 대기. 상세:
+  [HISTORY.md](HISTORY.md) 2026-08-12 ✅
 
 ## 지금 할 일 (Now)
 

@@ -98,6 +98,7 @@ make save M="add(W26): ..."   # build + git commit (일괄 저장)
 make import SRC=sources/DeonLv          # DeonLv 노트 임포트 (아래 §임포터 참조)
 make import-fetch                        # DeonLv 소스 clone/pull (네트워크 필요)
 make rollup     # 주차별 _index.md 갱신 (아래 §주간 롤업 참조)
+make relink DRYRUN=1 # 볼트 전체 의미 연결 미리보기 (파일 안 씀)
 ```
 
 (make 없이) `python scripts/build.py` 처럼 직접 실행해도 된다.
@@ -157,6 +158,19 @@ make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + ter
 로그가 유일한 소스다. **이 파일이 생기기 이전 복습 기록은 소급 복원할 수 없다.** `build.py`가 이
 로그를 집계해 그래프 사이드바의 **복습** 패널에 최근 16주 히트맵(GitHub 기여도 그래프 스타일)과
 `lapses > 0`인 "골칫거리 노트" 목록(자꾸 틀리는 카드 — 클릭하면 그래프에서 바로 포커스)을 보여준다.
+
+## 재연결 (relink)
+
+`relink.py`는 `term + ## 정의`를 KURE-v1 임베딩해 볼트 전체의 의미상 가까운 노트를 다시 연결한다.
+기존 topic 연결과 사람이 만든 링크는 존중하고, 새 연결은 frontmatter가 아니라
+`<!-- relink:start -->`/`<!-- relink:end -->` 사이의 `## 관련 (자동)` 본문 구간에 양쪽 노트 모두 쓴다.
+구간은 매번 재계산해 교체하므로 idempotent이며, 임베딩 모델이 없으면 아무것도 쓰지 않고 종료한다.
+
+```bash
+python scripts/relink.py --dry-run       # 실제 변경 없이 연결 후보만 확인(권장)
+python scripts/relink.py --no-commit      # 확인 후 본문 반영, 자동 커밋 없음
+make relink DRYRUN=1
+```
 
 ## 주간 롤업 (G2)
 
@@ -296,6 +310,7 @@ make harvest-apply DEDUP=1                      # 승격 예정 중 기존 노�
 | `rollup:` | `rollup: 10 weeks` |
 | `harvest(<project>):` | `harvest(MyKeyDict): 27 candidates` |
 | `harvest-apply:` | `harvest-apply: 3 promoted, 1 merged, 5 trashed` |
+| `relink:` | `relink: 12 notes updated` |
 
 `dist/` 는 빌드 산출물이라 `.gitignore`. `vendor/*.js`(D3·Three.js 등)는 영속성을 위해 전부 커밋한다.
 GitHub Pages 로 그래프를 호스팅하려면 `.gitignore` 에서 `dist/` 줄을 지운다.
