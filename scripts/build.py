@@ -21,6 +21,7 @@ except ImportError:
     sys.exit("PyYAML 필요: pip install pyyaml")
 
 import vault as V
+import keywords as K
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / "notes"
@@ -147,16 +148,40 @@ def build_graph(notes):
     return nodes, edges, broken, isolated
 
 
-def render(nodes, edges, review_log=None):
+def build_keyword_graph(notes):
+    """Build a tag-note bipartite graph, excluding tags used by only one note
+    and management/admin tags (date-log, retrospective, etc. -- not browsable concepts)."""
+    admin = {t.casefold() for t in K.MANAGEMENT_TAGS}
+    counts = {}
+    for n in notes:
+        for tag in {str(t).casefold() for t in (n.get("tags") or [])} - admin:
+            counts[tag] = counts.get(tag, 0) + 1
+    useful = {tag for tag, count in counts.items() if count >= 2}
+    keyword_nodes = [{"id": "keyword:" + tag, "label": tag, "keyword": True,
+                      "count": counts[tag], "degree": counts[tag], "tag": tag,
+                      "tags": [tag], "backlinks": [], "body": "", "path": "",
+                      "year": "", "week": "", "created": "", "reps": 0,
+                      "ease": 2.5, "lapses": 0, "due": None}
+                     for tag in sorted(useful)]
+    keyword_links = []
+    for n in notes:
+        for tag in sorted({str(t).casefold() for t in (n.get("tags") or [])} & useful):
+            keyword_links.append({"source": "keyword:" + tag, "target": n["term"]})
+    return keyword_nodes, keyword_links
+
+
+def render(nodes, edges, review_log=None, keyword_nodes=None, keyword_links=None):
     DIST.mkdir(exist_ok=True)
     if not VENDOR.exists():
         sys.exit(f"D3 번들 없음: {VENDOR}\n  vendor/d3.min.js 를 먼저 받아라.")
     d3src = VENDOR.read_text(encoding="utf-8")
     review_log = daily_review_counts() if review_log is None else review_log
-    data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
+    data = json.dumps({"nodes": nodes, "links": edges,
+                       "keywordNodes": keyword_nodes or [], "keywordLinks": keyword_links or []}, ensure_ascii=False)
     html = (HTML_TEMPLATE
             .replace("/*__D3__*/", d3src)
             .replace("__DATA__", data)
+            .replace("<!--MODE_2D-->", MODE_2D_SCRIPT)
             .replace("__REVIEW_LOG__", json.dumps(review_log, ensure_ascii=False))
             .replace("__GEN__", TODAY.isoformat()))
     out = DIST / "graph.html"
@@ -188,7 +213,7 @@ if (window.THREE && !window.THREE.Timer) {
 """
 
 
-def render_3d(nodes, edges, review_log=None):
+def render_3d(nodes, edges, review_log=None, keyword_nodes=None, keyword_links=None):
     DIST.mkdir(exist_ok=True)
     vd = ROOT / "vendor"
     parts = []
@@ -202,10 +227,12 @@ def render_3d(nodes, edges, review_log=None):
             parts.append("<script>" + THREE_TIMER_POLYFILL + "</script>")
     bundle = "\n".join(parts)
     review_log = daily_review_counts() if review_log is None else review_log
-    data = json.dumps({"nodes": nodes, "links": edges}, ensure_ascii=False)
+    data = json.dumps({"nodes": nodes, "links": edges,
+                       "keywordNodes": keyword_nodes or [], "keywordLinks": keyword_links or []}, ensure_ascii=False)
     html = (HTML_3D
             .replace("__FG3D_SCRIPT__", bundle)
             .replace("__DATA__", data)
+            .replace("<!--MODE_3D-->", MODE_3D_SCRIPT)
             .replace("__REVIEW_LOG__", json.dumps(review_log, ensure_ascii=False))
             .replace("__GEN__", TODAY.isoformat()))
     out = DIST / "graph-3d.html"
@@ -220,13 +247,18 @@ def main():
     if not notes:
         sys.exit("파싱된 노트 없음.")
     nodes, edges, broken, isolated = build_graph(notes)
+    keyword_nodes, keyword_links = build_keyword_graph(notes)
     review_log = daily_review_counts()
-    out = render(nodes, edges, review_log)
-    out3d = render_3d(nodes, edges, review_log)
+    out = render(nodes, edges, review_log, keyword_nodes, keyword_links)
+    out3d = render_3d(nodes, edges, review_log, keyword_nodes, keyword_links)
     print(f"\n빌드 완료 (단일 파일, 인터넷 불필요)")
     print(f"  2D → {out.relative_to(ROOT)}  ({out.stat().st_size//1024}KB)")
     print(f"  3D → {out3d.relative_to(ROOT)}  ({out3d.stat().st_size//1024}KB)")
     print(f"  노드 {len(nodes)} / 엣지 {len(edges)}")
+    print(f"  keyword nodes {len(keyword_nodes)} / links {len(keyword_links)}")
+    llm_node = next((n for n in keyword_nodes if n["id"] == "keyword:llm"), None)
+    if llm_node:
+        print(f"  llm keyword links {llm_node['count']}")
     overdue = [n['id'] for n in nodes if n['due'] is not None and n['due'] < 0]
     if overdue:
         print(f"  복습 연체 {len(overdue)}: {', '.join(overdue)}")
@@ -238,6 +270,51 @@ def main():
             print(f"     {src} → '{lk}'")
 
 
+MODE_2D_SCRIPT = r"""
+let graphMode="notes";
+function showKeyword(k){
+  const ids=DATA.keywordLinks.filter(l=>(l.source.id||l.source)===k.id).map(l=>l.target.id||l.target);
+  document.getElementById("detail").innerHTML=`<h2>${esc(k.label)}</h2><div class="meta">키워드 · 노트 ${ids.length}개</div>`+ids.map(id=>`<div class="backlinks"><a onclick="goNode('${id.replace(/'/g,"\\'")}')">${esc(id)}</a></div>`).join("");
+  const nb=new Set(ids); node.classed("dim",n=>n.id!==k.id&&!nb.has(n.id)); node.select("text").classed("hot",n=>n.id===k.id||nb.has(n.id));
+}
+function toggleGraphMode(){
+  graphMode=graphMode==="notes"?"keywords":"notes"; const ls=graphMode==="notes"?DATA.links:DATA.keywordLinks;
+  let ns;
+  if(graphMode==="notes"){ ns=DATA.nodes; }
+  else{
+    const linkedNoteIds=new Set(DATA.keywordLinks.map(l=>l.target.id||l.target));
+    ns=DATA.keywordNodes.concat(DATA.nodes.filter(n=>linkedNoteIds.has(n.id)));
+  }
+  sim.stop(); sim.nodes(ns); sim.force("link",d3.forceLink(ls).id(d=>d.id).distance(130).strength(.4));
+  link=link.data(ls).join("line").attr("class","link"); node=node.data(ns).join("g").attr("class","node"); node.selectAll("*").remove();
+  const kwSel=node.filter(d=>d.keyword), noteSel=node.filter(d=>!d.keyword);
+  kwSel.append("rect").attr("x",d=>-(8+d.count)).attr("y",d=>-(8+d.count)).attr("width",d=>16+d.count*2).attr("height",d=>16+d.count*2).attr("fill","#9c755f").on("click",(e,d)=>{showKeyword(d);e.stopPropagation();});
+  kwSel.append("text").attr("x",d=>12+d.count).attr("dy",4).text(d=>d.label);
+  noteSel.append("circle").attr("r",d=>6+d.degree*2).attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5).on("click",(e,d)=>{select(d);e.stopPropagation();});
+  noteSel.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
+  sim.alpha(1).restart(); document.getElementById("graphModeToggle").textContent=graphMode==="notes"?"키워드 중심":"노트 중심";
+  document.getElementById("s-n").textContent=ns.length; document.getElementById("s-e").textContent=ls.length;
+}
+document.getElementById("graphModeToggle").onclick=toggleGraphMode;
+"""
+MODE_3D_SCRIPT = r"""
+let graphMode="notes";
+function showKeyword(k){const ids=DATA.keywordLinks.filter(l=>(l.source.id||l.source)===k.id).map(l=>l.target.id||l.target);document.getElementById("detail").innerHTML=`<h2>${esc(k.label)}</h2><div class="meta">키워드 · 노트 ${ids.length}개</div>`+ids.map(id=>`<div class="backlinks"><a onclick="goNode('${id.replace(/'/g,"\\'")}')">${esc(id)}</a></div>`).join("");}
+function toggleGraphMode(){
+  graphMode=graphMode==="notes"?"keywords":"notes";
+  const ls=graphMode==="notes"?DATA.links:DATA.keywordLinks;
+  let ns;
+  if(graphMode==="notes"){ ns=DATA.nodes; }
+  else{
+    const linkedNoteIds=new Set(DATA.keywordLinks.map(l=>l.target.id||l.target));
+    ns=DATA.keywordNodes.concat(DATA.nodes.filter(n=>linkedNoteIds.has(n.id)));
+  }
+  Graph.graphData({nodes:ns,links:ls}).onNodeClick(n=>n.keyword?showKeyword(n):(showDetail(n),focusNode(n)));
+  document.getElementById("graphModeToggle").textContent=graphMode==="notes"?"키워드 중심":"노트 중심";
+  document.getElementById("s-n").textContent=ns.length;document.getElementById("s-e").textContent=ls.length;
+}
+document.getElementById("graphModeToggle").onclick=toggleGraphMode;
+"""
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -353,7 +430,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div id="app">
   <svg id="graph"></svg>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -416,13 +493,13 @@ const g=svg.append("g");
 // "전체보기" 버튼(fitToView)이 실제 노드 좌표로 정확히 맞춰준다.
 const zoomBehavior=d3.zoom().scaleExtent([0.05,4]).on("zoom",e=>g.attr("transform",e.transform));
 svg.call(zoomBehavior);
-const sim=d3.forceSimulation(DATA.nodes)
+let sim=d3.forceSimulation(DATA.nodes)
   .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(130).strength(.4))
   .force("charge",d3.forceManyBody().strength(-520))
   .force("center",d3.forceCenter(W/2,H/2))
   .force("collide",d3.forceCollide(d=>26+d.degree*2.4));
-const link=g.append("g").selectAll("line").data(DATA.links).join("line").attr("class","link");
-const node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","node")
+let link=g.append("g").selectAll("line").data(DATA.links).join("line").attr("class","link");
+let node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","node")
   .call(d3.drag()
     .on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
     .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y;})
@@ -675,6 +752,7 @@ document.getElementById("reviewClose").onclick=closeReviewPanel;
 document.getElementById("reviewOverlay").addEventListener("click",e=>{
   if(e.target.id==="reviewOverlay")closeReviewPanel();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
+<!--MODE_2D-->
 </script>
 </body>
 </html>"""
@@ -779,7 +857,7 @@ HTML_3D = r"""<!DOCTYPE html>
 <div id="app">
   <div id="graph"></div>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph.html">2D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph.html">2D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -840,12 +918,13 @@ const Graph = ForceGraph3D()(elem)
   .graphData(DATA)
   .nodeId("id")
   .nodeVal(n => 1.5 + n.degree * 1.2)
-  .nodeColor(n => palette(n.tag))
+  .nodeColor(n => n.keyword ? "#9c755f" : palette(n.tag))
   .nodeOpacity(0.9)
   .nodeResolution(10)
   .nodeThreeObjectExtend(true)
   .nodeThreeObject(n => {
-    const s = new SpriteText(n.id.length > 14 ? n.id.slice(0, 14) + "…" : n.id);
+    const label = n.keyword ? n.label : (n.id.length > 14 ? n.id.slice(0, 14) + "…" : n.id);
+    const s = new SpriteText(label);
     s.color = "#2c2c2e";
     s.backgroundColor = "rgba(247,247,244,0.7)";
     s.padding = 1.2;
@@ -1106,6 +1185,7 @@ document.getElementById("reviewClose").onclick=closeReviewPanel;
 document.getElementById("reviewOverlay").addEventListener("click",e=>{
   if(e.target.id==="reviewOverlay")closeReviewPanel();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
+<!--MODE_3D-->
 </script>
 </body>
 </html>"""

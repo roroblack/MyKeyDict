@@ -5,6 +5,7 @@ created: '2026-05-15'
 tags:
 - 일자
 - dynamic
+- mysql
 links: []
 review:
   last: '2026-05-15'
@@ -15,7 +16,6 @@ source: deonlv
 origin: day0515_dynamic_crawling.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/crawling/day0515_dynamic_crawling.html
 ---
-
 ## 정의
 3주차 5일차 — urllib 가 가져오는 HTML 에 데이터가 없을 때. Selenium + ChromeDriver 로 실제 브라우저를 띄우고, 명시적 대기로 비동기 렌더링을 기다리고, 해시 클래스명 대신 data 속성으로 안정성을 확보한 dynamic_crawling_project / auto_crawler 의 추적.
 

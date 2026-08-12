@@ -4,6 +4,7 @@ aliases: []
 created: '2026-07-01'
 tags:
 - translation
+- transformer
 links: []
 review:
   last: '2026-07-01'
@@ -14,7 +15,6 @@ source: deonlv
 origin: day0701_translation_model.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/nlp/day0701_translation_model.html
 ---
-
 ## 정의
 기계번역 진화(PBMT→Seq2Seq→어텐션)와 고정 벡터 병목, 실제 Transformer 번역기(288/288 검증).
 

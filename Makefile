@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply journal journal-harvest relink
+.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply journal journal-harvest relink keywords
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -82,3 +82,7 @@ journal-harvest:
 #   make relink NOCOMMIT=1
 relink:
 	@python scripts/relink.py $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)
+
+# Keyword tag backfill. Use DRYRUN=1 and/or NOCOMMIT=1 when reviewing changes.
+keywords:
+	@python scripts/keywords.py $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)

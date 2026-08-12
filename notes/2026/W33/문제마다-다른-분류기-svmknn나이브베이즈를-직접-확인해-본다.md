@@ -5,6 +5,7 @@ created: '2026-08-10'
 tags:
 - 실습
 - ml
+- svm
 links:
 - '파이썬 머신러닝 분석: model.fit() 한 줄은 무엇을 정하는가'
 - '파이썬 머신러닝 실습1: 지하철 이용객 수를 예측하다'
@@ -22,7 +23,6 @@ source: deonlv
 origin: ml_practice03_svm_knn_nb.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/ml/ml_practice03_svm_knn_nb.html
 ---
-
 ## 정의
 SK 네트웍스 AI Family 32기 머신러닝 실습3(과제). '글자/우편번호는 SVM, 유방암은 KNN, 스팸은 나이브베이즈 — 왜 문제마다 분류기가 달라야 하나'를 따라가며 스케일링의 필요성, 커널 선택, k 튜닝, 거리 민감성, 조건부독립 가정·라플라스 스무딩을 sklearn 실측으로 검증한 기록.
 

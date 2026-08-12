@@ -4,6 +4,8 @@ aliases: []
 created: '2026-08-10'
 tags:
 - retrospective
+- llm
+- transformer
 links:
 - 한 달의 학습 여정 — 04~05월 종합 회고
 - 6월 월간 회고 — 표 데이터에서 신경망으로, 다시 텍스트로
@@ -27,7 +29,6 @@ source: deonlv
 origin: retrospective_w10.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/retro/retrospective_w10.html
 ---
-
 ## 정의
 NAVER 분류 튜닝·번역 검증·트랜스포머 구성 실측 — SK네트웍스 AI Family 32기 10주차 회고.
 

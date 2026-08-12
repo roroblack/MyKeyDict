@@ -4,6 +4,7 @@ aliases: []
 created: '2026-07-09'
 tags:
 - react
+- llm
 links: []
 review:
   last: '2026-07-09'
@@ -14,7 +15,6 @@ source: deonlv
 origin: day0709_react_commerce_agent.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/llm/day0709_react_commerce_agent.html
 ---
-
 ## 정의
 형태소·임베딩·분류·BERT·트랜스포머·LLM·프롬프트·Function Calling·RAG를 하나의 쇼핑몰 에이전트로 통합한 아키텍처.
 

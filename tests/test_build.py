@@ -237,3 +237,35 @@ def test_render_defaults_to_reading_real_review_log_when_not_passed(tmp_path, mo
     out = B.render([], [])
     html = out.read_text(encoding="utf-8")
     assert "const REVIEW_LOG = {};" in html
+
+
+def test_keyword_graph_excludes_singletons_and_is_bipartite():
+    notes = [
+        {"term": "A", "tags": ["llm", "only"], "aliases": [], "links": [], "created": "", "review": {}, "year": "2026", "week": "W01", "body": "", "path": "a"},
+        {"term": "B", "tags": ["llm"], "aliases": [], "links": [], "created": "", "review": {}, "year": "2026", "week": "W01", "body": "", "path": "b"},
+    ]
+    kn, kl = B.build_keyword_graph(notes)
+    assert [n["id"] for n in kn] == ["keyword:llm"]
+    assert len(kl) == 2 and all(e["source"] == "keyword:llm" for e in kl)
+
+
+def test_keyword_graph_excludes_management_tags():
+    """일자/회고 같은 관리용 태그는 keywords.py의 백필 어휘에서도 제외되는데(MANAGEMENT_TAGS),
+    build_keyword_graph가 이 목록을 공유하지 않으면 실 볼트에서 '키워드:일자' 같은 죽은 노드가
+    새어나온다(2026-08-12 실측으로 발견) — 같은 상수를 재사용해 막는다."""
+    notes = [
+        {"term": "A", "tags": ["일자", "llm"], "aliases": [], "links": [], "created": "", "review": {}, "year": "2026", "week": "W01", "body": "", "path": "a"},
+        {"term": "B", "tags": ["일자", "llm"], "aliases": [], "links": [], "created": "", "review": {}, "year": "2026", "week": "W01", "body": "", "path": "b"},
+    ]
+    kn, kl = B.build_keyword_graph(notes)
+    assert [n["id"] for n in kn] == ["keyword:llm"]
+
+
+def test_keyword_graph_data_and_mode_toggle_embedded_2d_and_3d(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"), B.render_3d([], []).read_text(encoding="utf-8")):
+        assert '"keywordNodes": []' in html
+        assert '"keywordLinks": []' in html
+        assert 'id="graphModeToggle"' in html
+        assert "function toggleGraphMode()" in html
+        assert "DATA.keywordNodes" in html and "DATA.keywordLinks" in html

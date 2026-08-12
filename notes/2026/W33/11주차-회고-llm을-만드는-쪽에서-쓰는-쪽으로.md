@@ -4,6 +4,8 @@ aliases: []
 created: '2026-08-10'
 tags:
 - retrospective
+- llm
+- react
 links:
 - 한 달의 학습 여정 — 04~05월 종합 회고
 - 6월 월간 회고 — 표 데이터에서 신경망으로, 다시 텍스트로
@@ -27,7 +29,6 @@ source: deonlv
 origin: retrospective_w11.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/retro/retrospective_w11.html
 ---
-
 ## 정의
 LLM 파라미터·프롬프트에서 Function Calling·RAG를 거쳐 종합 커머스 에이전트까지 — 7단계 통합 구축과 로컬 모델 디버깅.
 

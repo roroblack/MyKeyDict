@@ -5,6 +5,8 @@ created: '2026-08-10'
 tags:
 - 회고
 - retrospective
+- numpy
+- mysql
 links:
 - 한 달의 학습 여정 — 04~05월 종합 회고
 - 6월 월간 회고 — 표 데이터에서 신경망으로, 다시 텍스트로
@@ -28,7 +30,6 @@ source: deonlv
 origin: retrospective_w5.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/retro/retrospective_w5.html
 ---
-
 ## 정의
 SK 네트웍스 AI Family 32기 5주차(0520~0526) 데이터 분석 회고. numpy 벡터화·브로드캐스팅, pandas 결측값·변수변환, 이상치(IQR/Z-score)·정규화(MinMax/Standard), matplotlib·seaborn 차트 선택을 하나의 전처리 파이프라인으로 잇는 과정을 의문→해결의 사슬로 정리한 기록.
 

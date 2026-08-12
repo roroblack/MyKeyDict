@@ -12,10 +12,10 @@
 
 | Field | Value |
 |---|---|
-| Active phase | Relink 임계값 재보정 완료(0.63). 커밋 대기 중 — 나머지는 앞서 완료된 아이디어 백로그 항목 결정 대기 |
+| Active phase | 사용자 실사용 피드백 대응 완료: 그래프 시인성 개선(노드 간격·라벨 축약) + 키워드 중심 그래프(태그 백필+2D/3D 토글). 커밋 대기 중 |
 | Active plan | 없음(계획서 없는 애드혹 기능들 — `docs/reports/`에 정식 마일스톤 보고서 2종은 안 만듦, 이 트래커+HISTORY.md로만 추적. 3D 재확인·HARV-006만 정식 후속 항목) |
-| Next task | relink 재보정 커밋 후, 남은 아이디어 후보(읽은 글 하이라이트·"실험적" 항목) 착수 여부는 사용자 결정 대기. `HARV-006`(스캔범위 재확인 필요)도 대기 |
-| Current status | relink 재보정: 코드+실 볼트 적용+빌드 검증 완료(고립 20→5, pytest 183 passed), 아직 미커밋. 그 외 코드는 전부 커밋됨(`3423559`까지). GitHub push는 미실행(사용자 확인 대기) — `git log origin/main..HEAD`로 실측: `6de951a`(08-11 15:53)부터 9개 커밋이 안 밀림. **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
+| Next task | 이번 커밋 후, 남은 아이디어 후보(읽은 글 하이라이트·"실험적" 항목) 착수 여부는 사용자 결정 대기. `HARV-006`(스캔범위 재확인 필요)도 대기 |
+| Current status | relink 재보정(`15d2fd1`)·viewBox 방어(`c6461e0`)·그래프 시인성 개선(`af2e55e`) 커밋 완료. 키워드 중심 그래프만 코드+실 볼트 적용+실 브라우저 검증 끝내고 커밋 대기 중. GitHub push는 미실행(사용자 확인 대기). **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
 | Last updated | 2026-08-12 |
 
 ---
@@ -54,6 +54,8 @@ Update rules:
 | `Graph-UI` | 3D 전체보기/줌아웃 상한 + 검색 쿼리 문법 | 사용자 보고 + 진행현황 아이디어(2026-08-11~12) | `DONE`(3D 검증 미완료) | 2D는 기존 완료, 3D 재확인 필요(TODO.md), 쿼리 문법(`tag:`/`due`/`ease`/`lapses`/`reps`/`degree`)은 실 볼트 검증 완료 |
 | `Relink` | 볼트 전체 임베딩 재연결 및 임계값 재보정 | 사용자 지시(2026-08-12) | `DONE` | `RELINK_SIM_THRESHOLD=0.63` 신설. 실 볼트 적용 완료, 고립 20→5, pytest 183 passed |
 | `Journal` | 데일리 노트 → M-Harvest 인박스 캡처 | 진행현황 아이디어(사용자 지시, Codex CLI 구현) | `DONE` | 기존 write_inbox/워터마크 재사용, 실 볼트 검증+원상복구 완료 |
+| `Graph-Clutter` | 노드 간격·라벨 축약 | 사용자 실사용 피드백(2026-08-12) | `DONE` | d3-force 파라미터 조정 + 14자 라벨 축약, 실 브라우저 실측(라벨 겹침 45→4쌍) |
+| `Keyword-Graph` | 태그 백필(규칙+임베딩) + 2D/3D 키워드 중심 그래프 토글 | 사용자 요청(2026-08-12, Codex CLI 구현+Claude 실볼트 완성) | `DONE` | `scripts/keywords.py` 신설. Codex 구현 후 Claude가 실 브라우저 검증 중 버그 3건 발견·수정(임베딩 과다포함, 토글 실제로 깨져있었음, 관리태그 누출). 최종 키워드 12개/엣지 68개, llm 2→8. pytest 191 passed |
 
 ---
 
@@ -232,3 +234,5 @@ Hard fences:
 | 2026-08-12 (Review) | Codex | **복습 우선순위 큐 `DONE`**: `review.py`에 선택적 frontmatter `priority`(기본 0)를 도입하고 `due_in - priority` 정렬 키로 큐 순서를 가중했다. 기존 `due_in <= 0` 마감 필터는 유지해 미마감 카드가 priority만으로 들어오지 않게 했고, `--list`에는 양수 priority만 `· Pn`으로 표시했다. `tests/test_review.py`에 기본값·우선순위 역전·미마감 제외 3케이스 추가. `README.md`·`TODO.md`·`HISTORY.md` 갱신. 전체 pytest는 저장소 내부 basetemp에서 **174 passed**. 기본 명령은 Windows 임시 디렉터리 접근 거부로 setup error가 났지만 코드 테스트는 전부 통과. 실 볼트 `review.py --list`는 73개를 기존 연체일순으로 출력했고 실제 priority 필드 0개라 회귀 없음. `vault.py`·`build.py`·템플릿·실제 노트는 미변경. |
 | 2026-08-12 (쿼리 검색) | Claude+Codex | **그래프 검색창 쿼리 문법 `DONE`**(Codex CLI 구현). `dist/graph.html`·`graph-3d.html` 검색창에 공백 기준 암묵적 AND 토큰 파서 추가 — `tag:값`, `due`/`ease`/`lapses`/`reps`/`degree`에 대한 `>`/`<`/`>=`/`<=` 비교, 인식 안 되는 토큰은 기존처럼 term 부분 일치로 폴백. **검토 중 발견·수정한 실버그**: 숫자 비교 파서가 `Number(n[field])`부터 계산한 뒤 `Number.isFinite()`로 "값 없으면 필터링 안 함"을 보장하려 했는데, JS `Number(null)`이 `0`이지 `NaN`이 아니라서(`due`는 복습 이력 없는 노드에서 실제로 null일 수 있음, `V.days_until_review()`가 `None` 반환) 이 가드를 통과해버려 "연체 0일"처럼 잘못 걸릴 뻔했다 — `Number()` 변환 전에 null/undefined를 먼저 걸러내도록 2D·3D 양쪽 수정, 회귀 테스트로 잠금. 새로 만든 개발서버(`http://localhost:8420`)로 실제 브라우저 JS 상태 직접 확인(H-1): `tag:llm`(기대2/실제2), `due<-30`(기대48/실제48), AND 결합(기대2/실제2), 일반 문자열 하위호환 전부 기댓값과 정확히 일치(2D·3D 둘 다). pytest **176 passed**(174+1 Codex+1 리뷰 중 추가). 커밋 `45432c9`. |
 | 2026-08-12 (journal) | Claude+Codex | **데일리 노트 캡처(journal) `DONE`**(Codex CLI 구현). `.journal/YYYY-MM-DD.md`(git 비추적) 불릿을 `scripts/journal.py`가 M-Harvest의 기존 `write_inbox()`/`regen_inbox_md()`를 재사용해 `notes/_inbox/`·`INBOX.md`에 스테이징 — 새 파이프라인 안 만들고 `.harvest/state.json`의 `journal` 날짜별 불릿개수 워터마크만 추가해 기존 소스(git)와 나란히 증분 처리. **검토 중(직접 pytest 실행) 발견·수정한 실버그**: `harvest_journals()`가 상대경로 계산에 자기 모듈 전역 `ROOT`(항상 실 프로젝트 경로)를 참조해, `do_commit=False`를 줘도 `commit()` 호출 전에 무조건 실행되는 그 줄에서 `tmp_path` 기반 합성 테스트 2개가 `ValueError`로 죽음(실제 CLI 기본 경로는 항상 진짜 ROOT라 Codex의 실데이터 검증에선 안 드러났던 버그 — 합성 테스트와 실데이터 검증이 서로 다른 버그를 잡은 사례). `root=` 매개변수를 추가해 고치고 테스트 수정. 고친 뒤 실 볼트에 재검증: 테스트용 불릿 → dry-run(1개 확인) → `--no-commit` 실행 → `notes/_inbox/`·`INBOX.md` 실제 반영 확인 → 전부 원상복구(해시 대조로 확인). pytest **182 passed**(176+6). 커밋 `3423559`. |
+| 2026-08-12 (그래프 시인성) | Claude | **노드 간격·라벨 축약 `DONE`**(사용자 실사용 피드백: relink 재보정으로 엣지 38→263개가 되며 기존 레이아웃이 너무 촘촘해짐). d3-force `charge`/`link.distance`/`collide` 조정 + 라벨 14자 축약(hover/클릭 상세엔 전체 제목 유지), 2D·3D 동일 적용. 실 브라우저에서 d3 시뮬레이션 400틱 강제 실행(rAF 의존 없이 최종 배치 확보)으로 실측: 기존 파라미터+전체 라벨 45쌍 겹침 → 신규 14자축약+파라미터 4쌍(2628쌍 중). 커밋 `af2e55e`. |
+| 2026-08-12 (키워드 그래프) | Claude+Codex | **키워드 중심 그래프 `DONE`**(사용자 요청: "LLM 노드 클릭 → 관련 자료 전부 보기", Codex CLI 구현+Claude 실볼트 완성). `scripts/keywords.py` 신설 — 제목+`## 정의` 섹션만 스캔하는 규칙 기반 태그 백필(본문 전체/위키링크 섹션 스캔은 실측으로 실패 확인 — 다른 노트 제목이 오염원이었음) + 임베딩 centroid 보완. Codex 환경은 KURE-v1이 막혀(`WinError 10013`) 규칙 기반만 실 볼트 적용, Claude가 임베딩 보완을 이어받아 완료. **실 브라우저 검증 중 발견·수정한 버그 3건**: (1) 임베딩 보완이 "ml"/"dl"/"nlp"/"numpy" 같은 넓은 우산 개념을 18~49% 과다포함 — `mysql`(5개)/`numpy`(13개) 사이 자연스러운 gap 근거로 `max_embed_additions=8` 상한 신설, 116개 추가→11개로 정밀화. (2) 2D/3D 토글이 bipartite 노드 집합에 노트를 빠뜨려 클릭하면 실제로 "node not found" 예외로 깨져 있었음(정적 리뷰로는 못 잡았고 실제 클릭해보고 발견) — 키워드 노드+연결된 노트의 합집합으로 수정. (3) `build_keyword_graph()`가 `keywords.py`의 관리용 태그 제외 목록을 공유 안 해 "키워드:일자" 같은 죽은 노드가 새어나옴 — 상수 재사용으로 제거. 최종 실 볼트: 태그 33개 노트에 36개 추가(llm 2→8), 키워드 그래프 12노드/68엣지, 실 브라우저에서 토글→클릭→상세패널 정상 확인. pytest 191 passed. `KEYWORD_EMBED_THRESHOLD=0.65`/`max_embed_additions=8`은 llm 계열로만 실측(A-5, 일반화 미검증). |

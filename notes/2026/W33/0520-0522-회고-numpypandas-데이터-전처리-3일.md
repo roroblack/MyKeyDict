@@ -4,6 +4,8 @@ aliases: []
 created: '2026-08-10'
 tags:
 - retrospective
+- numpy
+- mysql
 links:
 - 한 달의 학습 여정 — 04~05월 종합 회고
 - 6월 월간 회고 — 표 데이터에서 신경망으로, 다시 텍스트로
@@ -27,7 +29,6 @@ source: deonlv
 origin: retrospective_w4_2.html
 url: https://github.com/roroblack/DeonLv/blob/main/.blog/retro/retrospective_w4_2.html
 ---
-
 ## 정의
 SK 네트웍스 AI Family 32기 부트캠프 5주차(2026/05/20~22) 실습 회고. NumPy 분석 도구, 변수 변환·결측값 처리, 이상값 탐지·정규화까지 3일의 학습을 정리한다.
 
