@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-08-11
+> Last updated: 2026-08-12
 
 ---
 
@@ -11,6 +11,11 @@
 
 - [x] 그래프 검색창 쿼리 문법 추가 (`tag:` 및 `due`/`ease`/`lapses`/`reps`/`degree` 비교)
 - [x] 데일리 저널 불릿을 M-Harvest 인박스에 증분 캡처하는 `journal` 기능 추가
+- [x] **문서 갱신 누락 점검**(사용자 요청): `implementation_todo.md`에서 최근 기능 5개(히트맵·3D
+  전체보기·relink·쿼리검색·journal) Progress Log 누락 발견·소급 추가, `integration_overview.md`
+  §6 마일스톤 표가 최초 계획 이후 전부 `TODO`로 방치돼 있던 것 발견·현재 상태로 정정, README
+  명령 요약 블록에 `harvest`/`harvest-apply`/`journal`/`journal-harvest` 누락 발견·추가. 버그
+  리포트 자체(HISTORY.md 기록)는 점검 결과 문제없음. 상세: [HISTORY.md](HISTORY.md) 2026-08-12
 
 - [x] 프로젝트 현황 분석 (claude/manus 프로토타입 비교)
 - [x] 거버넌스 도입 — RULE.md / HISTORY.md / docs 4-folder
@@ -74,9 +79,10 @@
 
 ## 지금 할 일 (Now)
 
-- [ ] 다음 마일스톤 선택 대기 — 후보: M-Harvest(워크스페이스 하베스터, 신규 큰 기능) / 보류 중인
-  마이그레이션([plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md)).
-  사용자 결정 필요.
+- [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
+  "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
+  전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"
+  (File System Access API, 오프라인 약속과 긴장) 착수 여부 — 사용자 결정 필요.
 - [ ] **[보류, 사용자 지시로 나중에]** 기존 임포트 실 65노트에 M-Import-AI 보강(범주·링크·term축약)
   소급 적용 — 계획서만 작성해둠, 착수는 나중에:
   [plan_M-Import-AI-migration_20260810_1856.md](docs/plans/plan_M-Import-AI-migration_20260810_1856.md).

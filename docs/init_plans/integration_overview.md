@@ -129,16 +129,27 @@ MyKeyDict/
 
 ## 6. 마일스톤 개요
 
+> **이 표는 2026-06-30 최초 계획 당시의 스냅샷이라 상태 컬럼이 오래 방치돼 실제와 어긋나 있었다**
+> (모든 Phase가 계속 `TODO`로 남아 있었음 — 2026-08-12 문서 점검 중 발견해 바로잡음). **현재 상태의
+> 권위 있는 출처는 항상 [implementation_todo.md §2 Milestone Map](../todo_list/implementation_todo.md)이다**
+> — 이 표는 원래 계획의 스코프(범위)를 보여주는 역사적 기록으로만 유지하고, 상태는 아래처럼
+> implementation_todo.md와 맞춰 갱신했다.
+
 | Phase | 범위 | 산출 | 상태 |
 |---|---|---|---|
 | `M0` | 거버넌스 + 통합 설계 | RULE/HISTORY/docs/계획서 | `DONE` |
-| `M1` | 베이스 승격 + G1(자동 커밋) | 루트로 keyword-vault 이전, `commit.py`, README | `TODO` |
-| `M2` | G2(주간 롤업) | `stats.py` 확장, `_index.md` 생성 | `TODO` |
-| `M3` | G3(빈도 시각화) | `build.py` 인라인 워드클라우드/빈도 패널 | `TODO` |
-| `M-Import` | G4 규칙 기반 임포터(프레임워크 코어) | DeonLv HTML → 노트(파일명·메타·범주칩·헤딩), 의존성 0 | `TODO` |
-| `M-Import-AI` | G4 로컬 모델 보강(옵션) | Layer 1 임베딩(KURE) 범주분류·연결 + Layer 2 LLM(Gemma 4 E4B) 정의초안 | `TODO` |
-| `M-Harvest` | G5 워크스페이스 하베스터 | 변경 감지(git+파일 폴백) → 추출 코어 재사용 → `_inbox` 스테이징 + 인박스 리뷰 + 승격 | `TODO` |
-| `M4` | 영속성·릴리스 검증 | `git init`, 오프라인 graph 열기 검증, 문서 마감 | `TODO` |
+| `M1` | 베이스 승격 + G1(자동 커밋) | 루트로 keyword-vault 이전, `commit.py`, README | `DONE` |
+| `M2` | G2(주간 롤업) | `stats.py` 확장, `_index.md` 생성 | `DONE` |
+| `M3` | G3(빈도 시각화) | `build.py` 인라인 워드클라우드/빈도 패널 | `DONE` |
+| `M-Import` | G4 규칙 기반 임포터(프레임워크 코어) | DeonLv HTML → 노트(파일명·메타·범주칩·헤딩), 의존성 0 | `DONE` |
+| `M-Import-AI` | G4 로컬 모델 보강(옵션) | Layer 1 임베딩(KURE) 범주분류·연결 + Layer 2 LLM(Gemma 4 E4B) 정의초안 | `DONE` |
+| `M-Harvest` | G5 워크스페이스 하베스터 | 변경 감지(git+파일 폴백) → 추출 코어 재사용 → `_inbox` 스테이징 + 인박스 리뷰 + 승격 | `DOING`(5/6, HARV-006 다른 프로젝트 확장만 남음 — 스캔범위 재확인 필요) |
+| `M4` | 영속성·릴리스 검증 | `git init`, 오프라인 graph 열기 검증, 문서 마감 | `DONE` |
+
+원래 계획엔 없었지만 이후 실제로 추가·완료된 것: 복습 히트맵+leech, 볼트 전체 재연결(relink),
+복습 우선순위 큐, 그래프 검색 쿼리 문법, 데일리 노트 캡처(journal) — 전부 계획서 없는 애드혹
+기능으로 진행돼 이 표에는 없다(implementation_todo.md Milestone Map의 `Review`/`Graph-UI`/
+`Relink`/`Journal` 행 참조).
 
 각 Phase 상세 task는 [implementation_todo.md](../todo_list/implementation_todo.md), 실행 계획은
 [docs/plans/](../plans/)의 phase별 계획서를 따른다.

@@ -99,6 +99,10 @@ make save M="add(W26): ..."   # build + git commit (일괄 저장)
 make import SRC=sources/DeonLv          # DeonLv 노트 임포트 (아래 §임포터 참조)
 make import-fetch                        # DeonLv 소스 clone/pull (네트워크 필요)
 make rollup     # 주차별 _index.md 갱신 (아래 §주간 롤업 참조)
+make harvest PROJECT=MyKeyDict SRC=. DRYRUN=1   # 워크스페이스 하베스터 미리보기 (아래 §M-Harvest 참조)
+make harvest-apply DRYRUN=1     # INBOX.md 체크 반영 미리보기
+make journal                     # 오늘의 데일리 저널 파일 생성/경로 확인 (아래 §데일리 노트 참조)
+make journal-harvest DRYRUN=1    # 저널 새 불릿을 인박스 후보로 미리보기
 make relink DRYRUN=1 # 볼트 전체 의미 연결 미리보기 (파일 안 씀)
 ```
 

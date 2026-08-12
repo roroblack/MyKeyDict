@@ -7,6 +7,40 @@
 
 ## 2026-08-12
 
+### 문서 갱신 누락 점검 (R0-2 감사) — 사용자 요청
+
+사용자가 "버그 리포트도 잘 하고 있지? 문서화 안되거나 갱신 누락된 문서들 잇나 체크"로 요청해
+전체 문서 체계를 점검했다.
+
+**버그 리포트 자체는 문제없음**: 이 세션에서 발견한 실버그(YAML 인젝션·write_rollups mkdir 누락·
+should_skip 백업파일·THREE.Timer·2D/3D 줌·폴더 제외·write_inbox 기본인자·TRASH_DIR 전역참조·
+`Number(null)` 강제형변환·journal ROOT 전역참조 등 10여 건)는 전부 HISTORY.md에 발견 경위·근본원인·
+수정·회귀테스트까지 일관되게 기록돼 있었다.
+
+**실제로 발견한 갱신 누락 2건**:
+1. **`docs/todo_list/implementation_todo.md`(R0-2 상세 트래커)에 최근 기능 5개가 통째로 빠져
+   있었다** — 복습 히트맵, 3D 전체보기 버튼, relink, 그래프 쿼리 검색, journal 캡처. `HISTORY.md`·
+   `TODO.md`는 매번 갱신했지만 세 문서를 **세트로** 갱신해야 하는 R0-2를 실제로는 어겼다(Progress
+   Log가 "M-Harvest 실행+HARV-003"에서 바로 "Review"로 건너뜀). Milestone Map·Current Focus·
+   Progress Log 5건을 실제 커밋 해시·pytest 카운트와 대조해 소급 추가했다.
+2. **`docs/init_plans/integration_overview.md` §6 마일스톤 표가 2026-06-30 최초 계획 이후 한 번도
+   안 바뀌어서, M1~M4·M-Import·M-Import-AI·M-Harvest가 전부 실제로는 완료됐는데도 여전히 `TODO`로
+   찍혀 있었다.** 이 프로젝트의 "원래 계획"을 보여주는 마스터 문서가 실제 진행 상황과 정면으로
+   모순되고 있었던 것 — implementation_todo.md 기준으로 전부 바로잡고, 앞으로는 상태의 권위 있는
+   출처가 implementation_todo.md임을 문서 안에 명시했다(재발 방지).
+
+**부수적으로 고친 작은 것들**: README.md `## 명령` 빠른 참조 블록에 `harvest`/`harvest-apply`/
+`journal`/`journal-harvest`가 아예 없었음(각 기능 섹션엔 있었지만 맨 위 요약엔 누락) — 추가.
+`TODO.md` 헤더의 `Last updated`가 2026-08-11로 멈춰 있었고, "지금 할 일" 첫 항목이 "M-Harvest 착수
+여부 결정 대기"처럼 이미 한참 지난 시점의 문구 그대로 남아 있었음 — 현재 상태로 재작성.
+
+**의도적으로 안 고친 것**: `docs/plans/plan_M-Harvest_20260811_1140.md` 등 `docs/plans/`의 날짜가
+박힌 계획서들은 "그 시점에 무엇을 결정했는지"를 보여주는 시점 스냅샷이라(git 커밋 메시지처럼)
+이후 상황이 바뀌었다고 소급 수정하지 않았다 — 현재 상태는 항상 implementation_todo.md를 본다는
+원칙과 일치.
+
+폴백/하드코딩: 없음(문서만). 코드 변경 없어 pytest는 그대로 182 passed.
+
 ### 데일리 노트 캡처 — M-Harvest 인박스 연동
 
 매일 떠오른 짧은 메모도 커밋 로그와 같은 검토→승격 흐름에 태울 필요가 있어
