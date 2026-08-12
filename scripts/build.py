@@ -417,10 +417,10 @@ const g=svg.append("g");
 const zoomBehavior=d3.zoom().scaleExtent([0.05,4]).on("zoom",e=>g.attr("transform",e.transform));
 svg.call(zoomBehavior);
 const sim=d3.forceSimulation(DATA.nodes)
-  .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(95).strength(.55))
-  .force("charge",d3.forceManyBody().strength(-300))
+  .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(130).strength(.4))
+  .force("charge",d3.forceManyBody().strength(-520))
   .force("center",d3.forceCenter(W/2,H/2))
-  .force("collide",d3.forceCollide(d=>11+d.degree*2.2));
+  .force("collide",d3.forceCollide(d=>26+d.degree*2.4));
 const link=g.append("g").selectAll("line").data(DATA.links).join("line").attr("class","link");
 const node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","node")
   .call(d3.drag()
@@ -430,7 +430,9 @@ const node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class",
 node.append("circle").attr("r",d=>6+d.degree*2)
   .attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5)
   .on("click",(e,d)=>{select(d);e.stopPropagation();});
-node.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>d.id);
+function truncLabel(s){ return s.length>14 ? s.slice(0,14)+"…" : s; }
+node.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
+node.append("title").text(d=>d.id);
 sim.on("tick",()=>{
   link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
       .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
@@ -843,7 +845,7 @@ const Graph = ForceGraph3D()(elem)
   .nodeResolution(10)
   .nodeThreeObjectExtend(true)
   .nodeThreeObject(n => {
-    const s = new SpriteText(n.id);
+    const s = new SpriteText(n.id.length > 14 ? n.id.slice(0, 14) + "…" : n.id);
     s.color = "#2c2c2e";
     s.backgroundColor = "rgba(247,247,244,0.7)";
     s.padding = 1.2;
