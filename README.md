@@ -38,6 +38,7 @@ keyword-vault/
 │              └── _index.md  # 주간 롤업(G2, 파생 산출물) — make rollup 으로 생성
 │         └── _inbox/*.md # M-Harvest 스테이징(status:new, 그래프·복습에서 자동 제외)
 ├── .harvest/state.json   # M-Harvest watermark(소스별 마지막 처리 커밋)
+├── .journal/YYYY-MM-DD.md # 데일리 스크래치 메모(로컬 전용, git 제외)
 ├── .trash/harvest/*.md   # M-Harvest 미승격(harvest-apply 미체크) 보관 — 삭제 아님, git 이력에 남음
 ├── .review_log.jsonl     # 복습 이력(append-only) — 그래프 히트맵 패널이 소비. review.py 도입 이후만
 ├── INBOX.md              # M-Harvest 검토 체크리스트 (파생 산출물)
@@ -270,6 +271,22 @@ python scripts/import_deonlv.py --src sources/DeonLv --enrich both    # 둘 다
   커밋해야 한다(I-6).
 - **강등**: 모델·터널·네트워크가 없으면 예외 없이 조용히 Layer 0(규칙 기반) 결과 그대로 진행한다.
   `--enrich` 자체를 안 주면 이 레이어는 아예 관여하지 않는다.
+
+## 데일리 노트 (journal)
+
+짧은 스크래치 메모는 루트의 `.journal/YYYY-MM-DD.md`에 `- ` 불릿으로 적는다. 파일을 만들고
+경로만 출력하려면 `make journal`을 실행한다. 에디터는 자동으로 열지 않는다.
+
+```bash
+make journal-harvest DRYRUN=1  # 새 불릿 후보 미리보기
+make journal-harvest           # notes/_inbox/에 스테이징 + INBOX.md 갱신
+make journal-harvest NOCOMMIT=1
+```
+
+`journal-harvest`는 기존 M-Harvest의 `write_inbox()`와 `regen_inbox_md()`를 그대로 재사용하고,
+`.harvest/state.json`의 `journal` 날짜별 불릿 개수 워터마크로 이미 처리한 줄을 건너뛴다. 저널 원문은
+사적인 미완성 메모일 수 있으므로 `.journal/` 자체는 git에 커밋하지 않는다. 생성된 후보는 기존과
+같이 `INBOX.md`에서 검토한 뒤 `make harvest-apply`로 승격한다.
 
 ## M-Harvest (워크스페이스 하베스터)
 

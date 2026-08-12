@@ -7,6 +7,32 @@
 
 ## 2026-08-12
 
+### 데일리 노트 캡처 — M-Harvest 인박스 연동
+
+매일 떠오른 짧은 메모도 커밋 로그와 같은 검토→승격 흐름에 태울 필요가 있어
+`.journal/YYYY-MM-DD.md`와 `scripts/journal.py`를 추가했다. 새 불릿은 `journal` 소스 후보로
+변환한 뒤 기존 `write_inbox()`와 `regen_inbox_md()`를 재사용해 `notes/_inbox/`와 `INBOX.md`에
+함께 스테이징한다. 이미 처리한 줄은 별도 상태 체계를 만들지 않고 `.harvest/state.json`의
+`journal` 날짜별 불릿 개수 워터마크를 재사용해 재실행 시 새 줄만 잡도록 했다.
+
+합성 데이터 테스트와 전체 pytest를 통과시켰고, 오늘 저널에 명백한 테스트용 불릿 2개를 넣어
+dry-run에서 2개를 확인한 뒤 `--no-commit` 실제 실행으로 인박스 파일과 `INBOX.md` 반영을
+확인했다. 검증 후 테스트용 `.journal/` 파일, 인박스 후보, `INBOX.md` 변경, 저널 워터마크를
+모두 원상복구해 테스트 흔적을 남기지 않았다.
+
+**검토 중(직접 `pytest tests/` 실행) 발견·수정한 실버그 1건**: `harvest_journals()`가 커밋용
+상대경로를 계산할 때(`p.relative_to(ROOT)`) `journal.py` 자신의 모듈 전역 `ROOT`(항상 실 프로젝트
+루트)를 참조했다 — `inbox_dir`/`inbox_md`/`state_file`은 전부 함수 인자로 격리 가능하게 잘
+설계했는데, 이 계산에서만 빠졌다. `do_commit=False`로 호출해도 이 줄은 `commit()` 호출 전에
+무조건 실행되기 때문에, 합성 테스트(`tmp_path` 기반 경로)가 이 경로를 타면 `ValueError`로
+바로 죽었다(`tests/test_journal.py` 2케이스가 실패로 이를 잡아냄). 실제 CLI 사용(기본 인자,
+전부 진짜 ROOT 아래)에서는 안 드러나는 버그라 Codex의 실데이터 검증에서는 걸리지 않았다 —
+합성 단위 테스트와 실데이터 검증이 서로 다른 종류의 버그를 잡아낸 사례다. `root=ROOT` 매개변수를
+추가해 `.relative_to()`와 `commit(..., root=root, ...)` 양쪽에 일관되게 쓰도록 고치고, 실패하던
+테스트 2개에 `root=tmp_path`를 넘기게 수정. 고친 뒤 다시 실 볼트에 같은 방식(테스트용 불릿 →
+dry-run → `--no-commit` 실행 → 실제 인박스/INBOX.md 반영 확인 → 전부 원상복구)으로 재검증했다.
+pytest **182 passed**(176+6).
+
 ### 그래프 검색창 쿼리 문법 — 태그와 복습·연결 지표를 한 번에 필터링
 
 `dist/graph.html`과 `dist/graph-3d.html`의 검색창에 공백 기준 암묵적 AND 쿼리를 추가했다(Codex CLI에

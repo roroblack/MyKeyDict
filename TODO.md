@@ -10,6 +10,7 @@
 ## 완료 (Done)
 
 - [x] 그래프 검색창 쿼리 문법 추가 (`tag:` 및 `due`/`ease`/`lapses`/`reps`/`degree` 비교)
+- [x] 데일리 저널 불릿을 M-Harvest 인박스에 증분 캡처하는 `journal` 기능 추가
 
 - [x] 프로젝트 현황 분석 (claude/manus 프로토타입 비교)
 - [x] 거버넌스 도입 — RULE.md / HISTORY.md / docs 4-folder

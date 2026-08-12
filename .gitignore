@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .venv/
+.journal/
 
 # reference prototypes (has nested .git, keep out of vault repo)
 prototype/

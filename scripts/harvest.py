@@ -68,15 +68,17 @@ COMMIT_SEP = "\x1e"  # 레코드 구분자 — 커밋 메시지에 나올 일 �
 FIELD_SEP = "\x1f"
 
 
-def load_state():
-    if STATE_FILE.exists():
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+def load_state(state_file=None):
+    state_file = Path(state_file or STATE_FILE)
+    if state_file.exists():
+        return json.loads(state_file.read_text(encoding="utf-8"))
     return {}
 
 
-def save_state(state):
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+def save_state(state, state_file=None):
+    state_file = Path(state_file or STATE_FILE)
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _git(args, cwd):

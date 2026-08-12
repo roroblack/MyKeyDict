@@ -1,4 +1,4 @@
-.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply relink
+.PHONY: new build review list stats save test import import-fetch rollup harvest harvest-apply journal journal-harvest relink
 
 # new/review 는 기본으로 자동 git 커밋(G1). NOCOMMIT=1 을 주면 커밋을 건너뛴다.
 #   make new T="Gradient Descent" TAGS=optimization
@@ -66,6 +66,16 @@ harvest:
 #   make harvest-apply NOCOMMIT=1
 harvest-apply:
 	@python scripts/harvest.py --apply $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit) $(if $(DEDUP),--dedup)
+
+# 데일리 저널: 오늘의 스크래치 파일을 만들거나, 새 불릿만 M-Harvest 인박스에 스테이징
+#   make journal
+#   make journal-harvest DRYRUN=1
+#   make journal-harvest NOCOMMIT=1
+journal:
+	@python scripts/journal.py
+
+journal-harvest:
+	@python scripts/journal.py --harvest $(if $(DRYRUN),--dry-run) $(if $(NOCOMMIT),--no-commit)
 
 # 볼트 전체 의미 연결 재계산. 먼저 DRYRUN=1로 결과를 확인한다.
 #   make relink DRYRUN=1
