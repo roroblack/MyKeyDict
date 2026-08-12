@@ -153,6 +153,9 @@ make import SRC=sources/DeonLv ENRICH=both  # 범주·연결 자동 추론 + ter
 `0` 모름 · `3` 어렵게 기억 · `4` 기억 · `5` 즉시. 3 미만이면 interval 이 1일로 리셋되고,
 `review.lapses`(Anki의 leech 카운터에 해당)가 1 늘어난다 — 절대 리셋 안 되고 계속 누적된다.
 
+노트 frontmatter에 선택적으로 `priority` 정수(기본값 0)를 지정할 수 있다. 마감된 카드끼리
+`due_in - priority` 순으로 정렬하므로, priority가 높은 중요한 카드가 먼저 나온다.
+
 **복습 이력**: 매 복습을 `.review_log.jsonl`(루트, append-only)에 한 줄씩 남긴다 — frontmatter의
 `review.last`는 가장 최근 한 점만 남기고 덮어써지므로, "언제 얼마나 복습했는지" 누적 이력은 이
 로그가 유일한 소스다. **이 파일이 생기기 이전 복습 기록은 소급 복원할 수 없다.** `build.py`가 이

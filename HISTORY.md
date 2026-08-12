@@ -7,6 +7,28 @@
 
 ## 2026-08-12
 
+### 복습 우선순위 큐 — 마감일과 중요도를 함께 반영
+
+기존 `review.py` 복습 큐가 연체일수(`due_in`)만으로 정렬되어, 중요하지만 조금 밀린 카드가
+많이 밀렸지만 덜 중요한 카드보다 뒤로 가는 문제가 있었다. 이를 보완하기 위해 노트
+frontmatter에 선택적으로 `priority` 정수 필드를 허용하고, 값이 없으면 0으로 취급하도록
+하위호환을 유지했다. 정렬 키는 `due_in - priority`로 두어 priority 1점이 가상 연체 1일처럼
+작동하며, priority는 이미 큐에 들어온 카드의 순서만 바꾼다. 따라서 마감 전 카드는 priority가
+높아도 기존 `due_in <= 0` 필터를 통과하지 못한다. `--list`에서는 priority가 양수인 경우에만
+`· Pn`을 표시해 평소 화면을 지저분하게 만들지 않는다. `notegen.py`/`new.py` 템플릿,
+`vault.py`, `build.py`, 실제 노트 데이터는 변경하지 않았다.
+
+priority 기본값·우선순위 역전·미마감 카드 제외를 `tests/test_review.py`에 합성 데이터로 추가했다.
+전체 테스트는 저장소 내부 basetemp에서 **174 passed**(기존 171 + 신규 3)였다. 사용자가
+요청한 기본 `python -m pytest tests/ -q`도 실행했으나, 코드 실패가 아닌 기존 Windows 임시
+디렉터리(`C:\Users\playdata2\AppData\Local\Temp\pytest-of-playdata2`) 접근 거부로
+87 passed/87 setup errors가 발생했다. 동일 테스트를 저장소 내부 basetemp로 재실행해 전부
+통과시켜 검증을 완료했다.
+
+실 볼트에 `python scripts/review.py --list`를 실행해 73개 카드가 기존처럼 연체일순으로
+출력되는 것을 확인했다. 실제 노트에는 `priority` 필드가 0개라 표시도 없었고, 노트 파일과
+frontmatter는 수정되지 않았다. 폴백이나 하드코딩은 없었다.
+
 ### 볼트 전체 재연결(relink) — Codex CLI에 구현 위임, 실데이터 dry-run 검증
 - 전날 진행 현황 정리 아티팩트에서 제안했던 다음 아이디어 중 "볼트 전체 재연결" 설계를 사용자가
   요청해 상세히 작성해뒀었다(실측: 볼트 73노트 중 34개 완전 고립 — topic 기반 링크는 배치 단위로만

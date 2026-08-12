@@ -1,4 +1,4 @@
-"""review.py 단위 검증 — 이번에 추가된 lapses(leech 카운터)/append_log(복습 히트맵용 이력)만 다룬다.
+"""review.py 단위 검증 — 복습 큐와 lapses/append_log 동작을 다룬다.
 
 review.py 자체는 오랫동안 테스트 없이 운영돼왔다(입력이 stdin 대화형이라 main() 전체는 여기서
 다루지 않는다) — 이번에 건드린 두 조각(sm2()의 lapses 계산, append_log()의 파일 I/O)만 신규로
@@ -44,6 +44,29 @@ def test_sm2_ease_untouched_by_failure():
     r = {"ease": 2.7, "reps": 3, "interval": 10, "lapses": 0}
     new = R.sm2(r, 1)
     assert new["ease"] == 2.7
+
+
+# ── review_queue(): priority 가중 정렬 ────────────────────────
+def test_review_queue_defaults_priority_to_zero():
+    notes = [{"meta": {"review": {"last": "2026-08-12", "interval": 0}, "term": "old"}},
+             {"meta": {"review": {"last": "2026-08-10", "interval": 0}, "term": "new"}}]
+    assert [n["meta"]["term"] for n in R.review_queue(notes)] == ["new", "old"]
+
+
+def test_review_queue_puts_higher_priority_first():
+    notes = [{"meta": {"review": {"last": "2026-08-10", "interval": 0},
+                         "term": "less-late", "priority": 3}},
+             {"meta": {"review": {"last": "2026-08-08", "interval": 0},
+                         "term": "more-late", "priority": 0}}]
+    assert [n["meta"]["term"] for n in R.review_queue(notes)] == ["less-late", "more-late"]
+
+
+def test_review_queue_priority_does_not_include_undue_notes():
+    notes = [{"meta": {"review": {"last": "2026-08-11", "interval": 0},
+                         "term": "due", "priority": 0}},
+             {"meta": {"review": {"last": "2026-08-12", "interval": 30},
+                         "term": "not-due", "priority": 100}}]
+    assert [n["meta"]["term"] for n in R.review_queue(notes)] == ["due"]
 
 
 # ── append_log(): 복습 히트맵용 append-only 이력 ────────────────

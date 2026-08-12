@@ -58,6 +58,17 @@ def due_in(meta):
     return -9999 if d is None else d
 
 
+def sort_key(meta):
+    """복습 큐 정렬 키: 마감일에 priority를 반영한다."""
+    return due_in(meta) - meta.get("priority", 0)
+
+
+def review_queue(notes, include_all=False):
+    """오늘 마감 큐를 만들고 priority 반영 순서로 정렬한다."""
+    queue = notes if include_all else [n for n in notes if due_in(n["meta"]) <= 0]
+    return sorted(queue, key=lambda n: sort_key(n["meta"]))
+
+
 def sm2(r, q):
     """SM-2. q: 0-5 회상 품질. r: 기존 review dict.
 
@@ -124,11 +135,7 @@ def main():
     if not notes:
         sys.exit("노트 없음.")
 
-    if "--all" in args:
-        queue = notes
-    else:
-        queue = [n for n in notes if due_in(n["meta"]) <= 0]
-    queue.sort(key=lambda n: due_in(n["meta"]))
+    queue = review_queue(notes, include_all="--all" in args)
 
     if not queue:
         print("오늘 복습할 키워드 없음. 모두 일정 내.")
@@ -139,7 +146,9 @@ def main():
         d = due_in(n["meta"])
         tag = "연체" if d < 0 else "오늘"
         print(f"  [{tag:>2}] {n['meta']['term']}"
-              + (f"  ({-d}일 지남)" if d < 0 else ""))
+              + (f"  ({-d}일 지남)" if d < 0 else "")
+              + (f" · P{n['meta']['priority']}"
+                 if n["meta"].get("priority", 0) > 0 else ""))
 
     if "--list" in args:
         return
