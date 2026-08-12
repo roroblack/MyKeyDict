@@ -21,3 +21,8 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/python/dict.html
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[파이썬 추상화 분석: ABC부터 Protocol까지]]
+<!-- relink:end -->

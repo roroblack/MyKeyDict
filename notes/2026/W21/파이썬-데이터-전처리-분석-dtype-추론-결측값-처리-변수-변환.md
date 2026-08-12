@@ -22,3 +22,8 @@ SK 네트웍스 AI Family 32기 5주차 데이터 분석. 'ndarray는 왜 한 �
 
 ## 연결
 - [[Matplotlib·Seaborn으로 배우는 데이터 시각화]]
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[데이터를 '읽는' 한 주 — numpy에서 시각화까지, 5주차 회고]]
+<!-- relink:end -->

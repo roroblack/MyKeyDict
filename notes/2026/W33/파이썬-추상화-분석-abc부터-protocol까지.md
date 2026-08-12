@@ -21,3 +21,8 @@ url: https://github.com/roroblack/DeonLv/blob/main/.blog/python/abstraction.html
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[파이썬 dict 완전 분석: 해시 테이블부터 CPython 내부까지]]
+<!-- relink:end -->

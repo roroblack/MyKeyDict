@@ -21,3 +21,8 @@ SK 네트웍스 AI Family 32기 모델 검증·평가 Day2. 정규화·BatchNorm
 
 ## 연결
 - (같은 주제 글 없음)
+
+<!-- relink:start -->
+## 관련 (자동)
+- [[AI 모델 검증·평가 — 정확도 한 숫자를 넘어 (검증 Day1)]]
+<!-- relink:end -->
