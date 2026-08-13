@@ -311,7 +311,7 @@ function toggleGraphMode(){
   const kwSel=node.filter(d=>d.keyword), noteSel=node.filter(d=>!d.keyword);
   kwSel.append("rect").attr("x",d=>-(8+d.count)).attr("y",d=>-(8+d.count)).attr("width",d=>16+d.count*2).attr("height",d=>16+d.count*2).attr("fill","#9c755f").on("click",(e,d)=>{showKeyword(d);e.stopPropagation();});
   kwSel.append("text").attr("x",d=>12+d.count).attr("dy",4).text(d=>d.label);
-  noteSel.append("circle").attr("r",d=>6+d.degree*2).attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5).on("click",(e,d)=>{select(d);e.stopPropagation();});
+  noteSel.append("circle").attr("r",d=>6+d.degree*2).attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5).attr("stroke-dasharray",d=>d.degree===0?"3,2":null).on("click",(e,d)=>{select(d);e.stopPropagation();});
   noteSel.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
   sim.alpha(1).restart(); document.getElementById("graphModeToggle").textContent=graphMode==="notes"?"키워드 중심":"노트 중심";
   document.getElementById("s-n").textContent=ns.length; document.getElementById("s-e").textContent=ls.length;
@@ -373,9 +373,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   aside{background:var(--panel);border-left:1px solid var(--line);
     padding:18px 16px;overflow-y:auto;}
-  .brand{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
+  .brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
   .brand b{color:var(--accent);}
-  .brand a{float:right;color:var(--muted);text-decoration:none;font-size:11px;
+  .brand a{color:var(--muted);text-decoration:none;font-size:11px;
     border:1px solid var(--line);padding:2px 8px;border-radius:6px;}
   .brand a:hover{border-color:var(--accent);color:var(--accent);}
   .stat{display:flex;gap:12px;margin:14px 0;font-size:12px;color:var(--muted);
@@ -413,7 +414,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;
     vertical-align:middle;}
   .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
-  .freq-toggle{float:right;margin-right:6px;background:none;border:1px solid var(--line);
+  .freq-toggle{margin:0;background:none;border:1px solid var(--line);
     color:var(--muted);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;
     cursor:pointer;}
   .freq-toggle:hover{border-color:var(--accent);color:var(--accent);}
@@ -454,7 +455,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div id="app">
   <svg id="graph"></svg>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph-3d.html">3D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><button class="freq-toggle" id="settingsToggle">⚙ 설정</button><a href="graph-3d.html">3D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -473,12 +474,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div><span class="dot" style="background:var(--soon)"></span>3일 내 복습</div>
       <div><span class="dot" style="background:var(--ok)"></span>여유</div>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__ · 노드 크기 = 연결 수 · 단일 파일</div>
-      <div style="margin-top:8px;color:#aaaaa3">시작 화면:
-        <select id="initialViewSelect" style="font-size:11px;font-family:var(--mono);">
-          <option value="fit">전체보기</option>
-          <option value="recent">최근 작업 노드</option>
-        </select>
-      </div>
     </div>
   </aside>
 </div>
@@ -500,6 +495,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="heat-foot">누적 <b id="heatTotal">0</b>회 · 이 기록은 <span style="font-family:var(--mono)">.review_log.jsonl</span> 도입 이후만 쌓인다</div>
     <h3>골칫거리 노트 (자꾸 틀리는 것)</h3>
     <div class="cloud" id="struggleList" style="line-height:normal;"></div>
+  </div>
+</div>
+<div class="freq-overlay" id="settingsOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>⚙ 설정</b><button class="freq-close" id="settingsClose">×</button></div>
+    <h3>시작 화면</h3>
+    <select id="initialViewSelect" style="font-size:12px;font-family:var(--mono);">
+      <option value="fit">전체보기</option>
+      <option value="recent">최근 작업 노드</option>
+    </select>
+    <h3 style="margin-top:20px;">군집 간격</h3>
+    <select id="clusterSpacingSelect" style="font-size:12px;font-family:var(--mono);">
+      <option value="narrow">좁게</option>
+      <option value="normal">보통</option>
+      <option value="wide">넓게</option>
+    </select>
+    <h3 style="margin-top:20px;">고립 노드 <span id="isolatedCount"></span></h3>
+    <div class="cloud" id="isolatedList" style="line-height:normal;"></div>
   </div>
 </div>
 <script>/*__D3__*/</script>
@@ -531,9 +544,18 @@ function truncLabel(s){ return s.length>14 ? s.slice(0,14)+"…" : s; }
 // 라벨(최대 14자, 문자당 약 9px로 실측 — 이전 겹침 계산에서 쓴 값과 동일)이 붙으므로, 두 노드의
 // "반지름+라벨" 길이를 합쳐 링크 거리로 쓴다.
 function labelSpan(n){ const label=n.keyword?n.label:n.id; return 6+(n.degree||0)*2+Math.min(label.length,14)*9+14; }
+// 서로 다른 군집(연결 성분) 사이 거리는 charge(전역 반발력) 크기에 비례한다 — 실측(2026-08-13,
+// 73노드/263엣지 실 볼트, fresh 시뮬레이션 400틱): charge -250→군집간 최소거리 294px,
+// -350→673px, -520(기존 기본값)→745px, -700→1042px. 라벨 겹침(link.distance가 담당)에는
+// 영향이 없었다(모든 값에서 연결쌍 겹침 0/263). 사용자가 "다른 군집 사이 거리가 너무 멀다"고
+// 지적(2026-08-13)해서 기본값을 -520→-350으로 낮추고, "군집 간격" 옵션으로 사용자가 직접
+// 조절 가능하게 한다(좁게 -250 / 보통 -350 / 넓게 -520).
+const CLUSTER_SPACING_KEY="mkd_cluster_spacing";
+const CLUSTER_SPACING_CHARGE={narrow:-250,normal:-350,wide:-520};
+function currentClusterCharge(){ return CLUSTER_SPACING_CHARGE[localStorage.getItem(CLUSTER_SPACING_KEY)] || CLUSTER_SPACING_CHARGE.normal; }
 let sim=d3.forceSimulation(DATA.nodes)
   .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(d=>24+labelSpan(d.source)+labelSpan(d.target)).strength(.4))
-  .force("charge",d3.forceManyBody().strength(-520))
+  .force("charge",d3.forceManyBody().strength(currentClusterCharge()))
   .force("center",d3.forceCenter(W/2,H/2))
   .force("collide",d3.forceCollide(d=>26+d.degree*2.4));
 let link=g.append("g").selectAll("line").data(DATA.links).join("line").attr("class","link");
@@ -544,6 +566,7 @@ let node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","n
     .on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
 node.append("circle").attr("r",d=>6+d.degree*2)
   .attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5)
+  .attr("stroke-dasharray",d=>d.degree===0?"3,2":null)  // 고립 노드(어느 군집에도 안 속함) 시각 구분
   .on("click",(e,d)=>{select(d);e.stopPropagation();});
 node.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
 node.append("title").text(d=>d.id);
@@ -628,6 +651,13 @@ const INITIAL_VIEW_KEY="mkd_initial_view";
 const initialViewSelect=document.getElementById("initialViewSelect");
 initialViewSelect.value=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
 initialViewSelect.onchange=()=>{localStorage.setItem(INITIAL_VIEW_KEY,initialViewSelect.value);applyInitialView();};
+const clusterSpacingSelect=document.getElementById("clusterSpacingSelect");
+clusterSpacingSelect.value=localStorage.getItem(CLUSTER_SPACING_KEY)||"normal";
+clusterSpacingSelect.onchange=()=>{
+  localStorage.setItem(CLUSTER_SPACING_KEY,clusterSpacingSelect.value);
+  sim.force("charge",d3.forceManyBody().strength(currentClusterCharge()));
+  sim.alpha(1).restart();
+};
 function applyInitialView(){
   const mode=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
   if(mode==="recent"){
@@ -866,7 +896,25 @@ document.getElementById("reviewToggle").onclick=openReviewPanel;
 document.getElementById("reviewClose").onclick=closeReviewPanel;
 document.getElementById("reviewOverlay").addEventListener("click",e=>{
   if(e.target.id==="reviewOverlay")closeReviewPanel();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
+function renderIsolatedNodes(){
+  const el=document.getElementById("isolatedList");
+  const items=DATA.nodes.filter(n=>n.degree===0).sort((a,b)=>a.id.localeCompare(b.id));
+  document.getElementById("isolatedCount").textContent="("+items.length+")";
+  el.innerHTML="";
+  if(!items.length){el.innerHTML='<span class="empty">고립 노드가 없습니다</span>';return;}
+  items.forEach(n=>{
+    const row=document.createElement("div"); row.className="struggle-row";
+    const term=document.createElement("span"); term.className="struggle-term"; term.textContent=n.id;
+    row.appendChild(term); row.onclick=()=>{closeSettingsPanel();goNode(n.id);}; el.appendChild(row);
+  });
+}
+function openSettingsPanel(){renderIsolatedNodes();document.getElementById("settingsOverlay").classList.add("show");}
+function closeSettingsPanel(){document.getElementById("settingsOverlay").classList.remove("show");}
+document.getElementById("settingsToggle").onclick=openSettingsPanel;
+document.getElementById("settingsClose").onclick=closeSettingsPanel;
+document.getElementById("settingsOverlay").addEventListener("click",e=>{
+  if(e.target.id==="settingsOverlay")closeSettingsPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();closeSettingsPanel();}});
 <!--MODE_2D-->
 </script>
 </body>
@@ -892,9 +940,10 @@ HTML_3D = r"""<!DOCTYPE html>
   #app{display:grid;grid-template-columns:1fr 330px;height:100vh;}
   #graph{width:100%;height:100vh;}
   aside{background:var(--panel);border-left:1px solid var(--line);padding:18px 16px;overflow-y:auto;}
-  .brand{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
+  .brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);}
   .brand b{color:var(--accent);}
-  .brand a{float:right;color:var(--muted);text-decoration:none;font-size:11px;
+  .brand a{color:var(--muted);text-decoration:none;font-size:11px;
     border:1px solid var(--line);padding:2px 8px;border-radius:6px;}
   .brand a:hover{border-color:var(--accent);color:var(--accent);}
   .stat{display:flex;gap:12px;margin:14px 0;font-size:12px;color:var(--muted);font-family:var(--mono);}
@@ -931,7 +980,7 @@ HTML_3D = r"""<!DOCTYPE html>
   .legend{font-size:11px;color:var(--muted);line-height:1.9;font-family:var(--mono);margin-top:14px;}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
   .due-badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:5px;}
-  .freq-toggle{float:right;margin-right:6px;background:none;border:1px solid var(--line);
+  .freq-toggle{margin:0;background:none;border:1px solid var(--line);
     color:var(--muted);font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;
     cursor:pointer;}
   .freq-toggle:hover{border-color:var(--accent);color:var(--accent);}
@@ -972,7 +1021,7 @@ HTML_3D = r"""<!DOCTYPE html>
 <div id="app">
   <div id="graph"></div>
   <aside>
-    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><a href="graph.html">2D ↗</a></div>
+    <div class="brand"><b>◈</b> Keyword Vault · 3D <button class="freq-toggle" id="freqToggle">빈도</button><button class="freq-toggle" id="graphModeToggle">키워드 중심</button><button class="freq-toggle" id="reviewToggle">복습</button><button class="freq-toggle" id="fitBtn">전체보기</button><button class="freq-toggle" id="settingsToggle">⚙ 설정</button><a href="graph.html">2D ↗</a></div>
     <div class="stat">
       <span>노드 <b id="s-n">0</b></span>
       <span>연결 <b id="s-e">0</b></span>
@@ -994,12 +1043,6 @@ HTML_3D = r"""<!DOCTYPE html>
         <span class="dot" style="background:var(--soon);margin-left:10px"></span>3일 내
         <span class="dot" style="background:var(--ok);margin-left:10px"></span>여유</div>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__</div>
-      <div style="margin-top:8px;color:#aaaaa3">시작 화면:
-        <select id="initialViewSelect" style="font-size:11px;font-family:var(--mono);">
-          <option value="fit">전체보기</option>
-          <option value="recent">최근 작업 노드</option>
-        </select>
-      </div>
     </div>
   </aside>
 </div>
@@ -1021,6 +1064,24 @@ HTML_3D = r"""<!DOCTYPE html>
     <div class="heat-foot">누적 <b id="heatTotal">0</b>회 · 이 기록은 <span style="font-family:var(--mono)">.review_log.jsonl</span> 도입 이후만 쌓인다</div>
     <h3>골칫거리 노트 (자꾸 틀리는 것)</h3>
     <div class="cloud" id="struggleList" style="line-height:normal;"></div>
+  </div>
+</div>
+<div class="freq-overlay" id="settingsOverlay">
+  <div class="freq-panel">
+    <div class="freq-head"><b>⚙ 설정</b><button class="freq-close" id="settingsClose">×</button></div>
+    <h3>시작 화면</h3>
+    <select id="initialViewSelect" style="font-size:12px;font-family:var(--mono);">
+      <option value="fit">전체보기</option>
+      <option value="recent">최근 작업 노드</option>
+    </select>
+    <h3 style="margin-top:20px;">군집 간격</h3>
+    <select id="clusterSpacingSelect" style="font-size:12px;font-family:var(--mono);">
+      <option value="narrow">좁게</option>
+      <option value="normal">보통</option>
+      <option value="wide">넓게</option>
+    </select>
+    <h3 style="margin-top:20px;">고립 노드 <span id="isolatedCount"></span></h3>
+    <div class="cloud" id="isolatedList" style="line-height:normal;"></div>
   </div>
 </div>
 __FG3D_SCRIPT__
@@ -1161,6 +1222,19 @@ const INITIAL_VIEW_KEY="mkd_initial_view";
 const initialViewSelect=document.getElementById("initialViewSelect");
 initialViewSelect.value=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
 initialViewSelect.onchange=()=>{localStorage.setItem(INITIAL_VIEW_KEY,initialViewSelect.value);applyInitialView();};
+// 군집 간격(사용자 요청, 2026-08-13) — 2D와 동일한 localStorage 키·프리셋 값 공유(정밀 보정은
+// 2D 실측 기준, 3D는 좌표 스케일이 달라 근사치 — 3D 재확인 필요, TODO.md 기록).
+const CLUSTER_SPACING_KEY="mkd_cluster_spacing";
+const CLUSTER_SPACING_CHARGE={narrow:-250,normal:-350,wide:-520};
+function currentClusterCharge(){ return CLUSTER_SPACING_CHARGE[localStorage.getItem(CLUSTER_SPACING_KEY)] || CLUSTER_SPACING_CHARGE.normal; }
+Graph.d3Force("charge").strength(currentClusterCharge());
+const clusterSpacingSelect=document.getElementById("clusterSpacingSelect");
+clusterSpacingSelect.value=localStorage.getItem(CLUSTER_SPACING_KEY)||"normal";
+clusterSpacingSelect.onchange=()=>{
+  localStorage.setItem(CLUSTER_SPACING_KEY,clusterSpacingSelect.value);
+  Graph.d3Force("charge").strength(currentClusterCharge());
+  Graph.d3ReheatSimulation();
+};
 function applyInitialView(){
   const mode=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
   if(mode==="recent"){
@@ -1329,7 +1403,25 @@ document.getElementById("reviewToggle").onclick=openReviewPanel;
 document.getElementById("reviewClose").onclick=closeReviewPanel;
 document.getElementById("reviewOverlay").addEventListener("click",e=>{
   if(e.target.id==="reviewOverlay")closeReviewPanel();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();}});
+function renderIsolatedNodes(){
+  const el=document.getElementById("isolatedList");
+  const items=DATA.nodes.filter(n=>n.degree===0).sort((a,b)=>a.id.localeCompare(b.id));
+  document.getElementById("isolatedCount").textContent="("+items.length+")";
+  el.innerHTML="";
+  if(!items.length){el.innerHTML='<span class="empty">고립 노드가 없습니다</span>';return;}
+  items.forEach(n=>{
+    const row=document.createElement("div"); row.className="struggle-row";
+    const term=document.createElement("span"); term.className="struggle-term"; term.textContent=n.id;
+    row.appendChild(term); row.onclick=()=>{closeSettingsPanel();goNode(n.id);}; el.appendChild(row);
+  });
+}
+function openSettingsPanel(){renderIsolatedNodes();document.getElementById("settingsOverlay").classList.add("show");}
+function closeSettingsPanel(){document.getElementById("settingsOverlay").classList.remove("show");}
+document.getElementById("settingsToggle").onclick=openSettingsPanel;
+document.getElementById("settingsClose").onclick=closeSettingsPanel;
+document.getElementById("settingsOverlay").addEventListener("click",e=>{
+  if(e.target.id==="settingsOverlay")closeSettingsPanel();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeFreqPanel();closeReviewPanel();closeSettingsPanel();}});
 <!--MODE_3D-->
 </script>
 </body>

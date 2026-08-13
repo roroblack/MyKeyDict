@@ -192,6 +192,43 @@ def test_initial_view_setting_present_2d_and_3d(tmp_path, monkeypatch):
         assert 'localStorage.getItem(INITIAL_VIEW_KEY)' in html
 
 
+def test_cluster_spacing_setting_present_2d_and_3d(tmp_path, monkeypatch):
+    """군집 간격 옵션(2026-08-13 사용자 요청: "다른 군집 사이 거리가 너무 멀다, 옵션에서 조절
+    가능하게"). 실측(fresh 시뮬레이션 400틱, 73노드/263엣지): charge -250→군집간 최소거리 294px,
+    -350→673px, -520(기존 기본값)→745px, -700→1042px — 기본값을 -520에서 -350으로 낮추고
+    좁게/보통/넓게 프리셋으로 사용자가 직접 조절 가능하게 한다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"), B.render_3d([], []).read_text(encoding="utf-8")):
+        assert 'id="clusterSpacingSelect"' in html
+        assert 'option value="narrow"' in html
+        assert 'option value="normal"' in html
+        assert 'option value="wide"' in html
+        assert "CLUSTER_SPACING_CHARGE={narrow:-250,normal:-350,wide:-520}" in html
+        assert ".force(\"charge\",d3.forceManyBody().strength(-520))" not in html, "고정 기본값으로 되돌아가면 안 됨"
+
+
+def test_settings_panel_and_isolated_node_discovery_present_2d_and_3d(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"), B.render_3d([], []).read_text(encoding="utf-8")):
+        assert 'id="settingsToggle"' in html
+        assert 'id="settingsOverlay"' in html
+        assert html.count('id="initialViewSelect"') == 1
+        assert html.count('id="clusterSpacingSelect"') == 1
+        assert 'id="isolatedList"' in html
+        assert "function renderIsolatedNodes()" in html
+        assert "DATA.nodes.filter(n=>n.degree===0)" in html
+        assert "closeSettingsPanel();goNode(n.id)" in html
+        assert "function openSettingsPanel()" in html
+        assert "closeFreqPanel();closeReviewPanel();closeSettingsPanel()" in html
+
+
+def test_brand_controls_use_wrapping_flex_layout_in_2d_and_3d():
+    for template in (B.HTML_TEMPLATE, B.HTML_3D):
+        assert ".brand{display:flex;flex-wrap:wrap;" in template
+        assert ".freq-toggle{margin:0;" in template
+        assert ".freq-toggle{float:right;" not in template
+
+
 # ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
 def test_daily_review_counts_missing_file_returns_empty(tmp_path):
     assert B.daily_review_counts(tmp_path / "nope.jsonl") == {}
