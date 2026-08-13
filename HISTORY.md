@@ -7,6 +7,38 @@
 
 ## 2026-08-13
 
+### 3D 군집 오오라 (사용자 요청: "3D 환경에서도 줌아웃 일정 이상 되면 오오라 생기게")
+
+- 2D에만 있던 "군집(연결 성분) 오오라" 기능을 3D에도 추가(Codex CLI 구현, 필요한 vendor API를
+  Claude가 먼저 실측 확인 후 브리핑: `Graph.scene()`/`camera()`/`renderer()`/`onEngineTick()`,
+  `THREE.Raycaster`/`SphereGeometry`/`MeshBasicMaterial` 전부 vendor 번들에 실제 존재 확인—
+  `vendor/three.min.js`는 애드온이 없어 convex hull 대신 구(sphere)로 근사).
+  `onEngineStopOnce()`(레이아웃 안정화 시점, 기존 `applyZoomOutCap`과 같은 훅)에서 성분 크기 2
+  이상인 군집마다 반투명 구 메시 생성 → `Graph.scene()`에 추가.
+- **표시 조건**: 카메라~그래프 centroid 거리가 레이아웃 평균 반경의 3배를 넘으면 표시(줌아웃 상태),
+  가까우면 숨김 — `Graph.controls()`의 실제 공개 `"change"` 이벤트(OrbitControls 표준, vendor
+  번들에서 `dispatchEvent({type:"change"})` 패턴으로 확인됨)로 카메라 이동마다 재판정.
+- **클릭**: `Graph.onNodeClick`은 그래프 노드 전용이라 커스텀 메시엔 안 걸림 — `THREE.Raycaster`로
+  직접 구현(`Graph.renderer().domElement`에 클릭 리스너, NDC 변환 후 raycasting). 맞으면 군집
+  bounding sphere 기준으로 카메라 이동(`fitCluster3D`) + 특징 패널(주요 태그·날짜범위·노트목록,
+  `showClusterInfo3D`) 표시. 키워드 모드 전환 시 숨김.
+- **Claude가 실 브라우저에서 발견·수정한 버그**: 이 vendor 버전의 `THREE.Raycaster.intersectObjects()`
+  는 `mesh.visible`을 확인하지 않는다(실측 확인 — 숨긴 오오라도 그대로 클릭에 잡힘, 심지어 카메라와
+  더 가까운 숨긴 오오라가 의도한 보이는 오오라보다 먼저 hit되는 경우까지 있었음). `visibleAuras=
+  clusterAuras.filter(m=>m.visible)`로 걸러서 넘기도록 수정 — 이게 없으면 줌인해서 오오라가 안
+  보이는 상태에서도 클릭이 뚫고 들어가는 문제가 있었다.
+- **검증 방법**: 이 세션 브라우저 프리뷰가 requestAnimationFrame을 안 돌려 3D 물리 시뮬레이션이
+  실제로 안정화되지 않으므로(`onEngineStopOnce`가 자연 발화 안 함), 노드에 결정론적 합성 좌표를
+  직접 대입한 뒤 `createClusterAuras()`/`updateClusterAuraVisibility()`/`onClusterAuraClick()`를
+  직접 호출해 실제 THREE 오브젝트·raycasting 결과를 실측했다(애니메이션·카메라 전환 자체는 여전히
+  검증 불가, 로직의 정확성만 확인). 확인된 것: 군집 4개(55·8·3·2명) 정상 생성해 `Graph.scene()`에
+  실제 등록됨, 카메라 거리에 따라 표시/숨김이 정확히 토글됨, raycasting이 (수정 후) 의도한 군집을
+  정확히 특정함, 키워드 모드 전환 시 숨김, 존재하지 않는 곳 클릭해도 예외 없음.
+- pytest 199 passed(신규 2케이스: API 패턴+visible 필터 회귀).
+- **한계(A-5)**: 실제 카메라 애니메이션·화면상 오오라 렌더링은 실 사용자 브라우저 재확인 필요
+  (기존 3D 관련 항목들과 동일한 제약).
+
+
 ### 그래프 3종 개선 — 연결 노드 거리, 군집 오오라, 시작 화면 (사용자 실사용 피드백)
 
 - **연결된 노드 사이 거리(라벨 겹침 재수정)**: 어제(2026-08-12)의 "노드 간격" 수정이 실제로는

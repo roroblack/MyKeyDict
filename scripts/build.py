@@ -334,6 +334,7 @@ function toggleGraphMode(){
   Graph.graphData({nodes:ns,links:ls}).onNodeClick(n=>n.keyword?showKeyword(n):(showDetail(n),focusNode(n)));
   document.getElementById("graphModeToggle").textContent=graphMode==="notes"?"키워드 중심":"노트 중심";
   document.getElementById("s-n").textContent=ns.length;document.getElementById("s-e").textContent=ls.length;
+  updateClusterAuraVisibility();
 }
 document.getElementById("graphModeToggle").onclick=toggleGraphMode;
 """
@@ -1139,12 +1140,59 @@ function applyZoomOutCap(){
   const hypots=DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0)).filter(h=>h>0);
   if(hypots.length) Graph.controls().maxDistance = Math.max(...hypots)*3;
 }
+const AURA_PASTELS=["#b8d8ba","#f3c4c4","#c7c5e8","#f3d6a6","#b9dce5","#e2c2d9"];
+let clusterAuras=[]; let clusterAurasBuilt=false; let clusterAuraAvgScale=200; let clusterAuraCentroid=new THREE.Vector3();
+function createClusterAuras(){
+  if(clusterAurasBuilt) return;
+  clusterAurasBuilt=true;
+  const groups={}; DATA.nodes.filter(n=>n.component!==undefined&&n.component!==null).forEach(n=>{(groups[n.component]||(groups[n.component]=[])).push(n);});
+  const hs=DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0)).filter(h=>h>0);
+  clusterAuraAvgScale=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:200;
+  const ns=DATA.nodes.filter(n=>Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.z));
+  if(ns.length) clusterAuraCentroid.set(ns.reduce((s,n)=>s+n.x,0)/ns.length,ns.reduce((s,n)=>s+n.y,0)/ns.length,ns.reduce((s,n)=>s+n.z,0)/ns.length);
+  clusterAuras=Object.entries(groups).filter(([,members])=>members.length>=2).map(([component,members],i)=>{
+    const center=new THREE.Vector3(members.reduce((s,n)=>s+(n.x||0),0)/members.length,members.reduce((s,n)=>s+(n.y||0),0)/members.length,members.reduce((s,n)=>s+(n.z||0),0)/members.length);
+    const radius=Math.max(...members.map(n=>Math.hypot((n.x||0)-center.x,(n.y||0)-center.y,(n.z||0)-center.z)))+clusterAuraAvgScale*.12;
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(Math.max(radius,clusterAuraAvgScale*.12),24,16),new THREE.MeshBasicMaterial({color:AURA_PASTELS[i%AURA_PASTELS.length],transparent:true,opacity:.13,depthWrite:false}));
+    mesh.position.copy(center); mesh.userData={nodes:members,center,radius,component}; Graph.scene().add(mesh); return mesh;
+  }); updateClusterAuraVisibility();
+}
+function updateClusterAuraVisibility(){
+  const distance=Graph.camera().position.distanceTo(clusterAuraCentroid), zoomedOut=distance>clusterAuraAvgScale*3;
+  clusterAuras.forEach(mesh=>{mesh.visible=graphMode==="notes"&&zoomedOut;});
+}
+function showClusterInfo3D(ns){
+  const counts={}; ns.forEach(n=>(n.tags||[]).forEach(t=>{counts[t]=(counts[t]||0)+1;}));
+  const topTags=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([t,c])=>`${esc(String(t))}(${c})`).join(", ")||"-";
+  const dates=ns.map(n=>n.created).filter(Boolean).sort(); const dateRange=dates.length?`${dates[0]} ~ ${dates[dates.length-1]}`:"-";
+  document.getElementById("detail").innerHTML=`<h2>노드 군집 (${ns.length}개)</h2><div class="meta">주요 태그: ${topTags}<br>기간: ${dateRange}</div>`+ns.map(n=>`<div class="backlinks"><a onclick="goNode('${n.id.replace(/'/g,"\\'")}')">${esc(n.id)}</a></div>`).join("");
+}
+function fitCluster3D(ns,center,radius){
+  const direction=Graph.camera().position.clone().sub(center); if(direction.lengthSq()===0) direction.set(1,1,1); direction.normalize();
+  const distance=Math.max(clusterAuraAvgScale*.35,radius*3,80), target=center.clone().add(direction.multiplyScalar(distance));
+  Graph.cameraPosition({x:target.x,y:target.y,z:target.z},{x:center.x,y:center.y,z:center.z},1000);
+}
+function onClusterAuraClick(event){
+  const dom=Graph.renderer().domElement, rect=dom.getBoundingClientRect();
+  const pointer=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
+  const raycaster=new THREE.Raycaster(); raycaster.setFromCamera(pointer,Graph.camera());
+  // THREE.Raycaster.intersectObjects()는 이 vendor 버전에서 mesh.visible을 확인하지 않는다(실측
+  // 확인됨 — 숨겨진 오오라도 그대로 hit에 잡힘). 보이는 것만 넘겨야 숨겨져 있을 때 클릭이 안 통한다.
+  const visibleAuras=clusterAuras.filter(m=>m.visible);
+  const hit=raycaster.intersectObjects(visibleAuras,false)[0];
+  if(hit){const aura=hit.object; fitCluster3D(aura.userData.nodes,aura.userData.center,aura.userData.radius); showClusterInfo3D(aura.userData.nodes); event.preventDefault(); event.stopPropagation();}
+}
+// OrbitControls의 공개 change 이벤트(three.min.js addEventListener 확인)를 사용해 엔진 정지 후 카메라 이동도 감지한다.
+Graph.controls().addEventListener("change",updateClusterAuraVisibility);
+Graph.renderer().domElement.addEventListener("click",onClusterAuraClick);
 // onEngineStop은 물리 레이아웃이 warmup+cooldown을 끝낼 때마다 불릴 수 있다 — 시작 화면 적용은
 // 첫 번째 안정화 때 딱 한 번만(이후엔 사용자가 옮긴 카메라를 되돌리면 안 됨).
 let initialViewApplied=false;
 function onEngineStopOnce(){
   applyZoomOutCap();
+  createClusterAuras();
   if(!initialViewApplied){ initialViewApplied=true; applyInitialView(); }
+  updateClusterAuraVisibility();
 }
 
 function nodeOf(x){ return typeof x === "object" ? x : byId[x]; }

@@ -123,6 +123,34 @@ def test_3d_fit_to_view_button_present_and_uses_real_vendor_api(tmp_path, monkey
     assert "zoomToFit:function(" in vendor
 
 
+def test_3d_cluster_aura_uses_real_three_apis_and_click_handler(tmp_path, monkeypatch):
+    """3D 오오라는 정적 API 패턴만 확인하며, 실제 시각 동작은 브라우저 재확인이 필요하다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    out = B.render_3d([], [])
+    html = out.read_text(encoding="utf-8")
+    assert "function createClusterAuras(){" in html
+    assert "Graph.scene().add(mesh)" in html
+    assert "new THREE.SphereGeometry" in html
+    assert "transparent:true,opacity:.13,depthWrite:false" in html
+    assert "function onClusterAuraClick(event){" in html
+    assert "new THREE.Raycaster()" in html
+    assert "Graph.renderer().domElement.addEventListener(\"click\",onClusterAuraClick)" in html
+    assert "Graph.controls().addEventListener(\"change\",updateClusterAuraVisibility)" in html
+    assert "function showClusterInfo3D(ns){" in html
+    assert "function fitCluster3D(ns,center,radius){" in html
+    assert "graphMode===\"notes\"&&zoomedOut" in html
+    vendor_three = (B.ROOT / "vendor" / "three.min.js").read_text(encoding="utf-8")
+    vendor_graph = (B.ROOT / "vendor" / "3d-force-graph.min.js").read_text(encoding="utf-8")
+    assert "SphereGeometry" in vendor_three and "Raycaster" in vendor_three
+    assert "scene:function" in vendor_graph and "renderer:function" in vendor_graph
+    # 실측 확인(2026-08-13, 실 브라우저): 이 vendor 버전의 Raycaster.intersectObjects()는
+    # mesh.visible을 확인하지 않는다 — 숨긴 오오라(줌인 상태)가 그대로 클릭에 잡혔다. 보이는
+    # 것만 걸러서 넘겨야 한다.
+    assert "const visibleAuras=clusterAuras.filter(m=>m.visible);" in html
+    assert "raycaster.intersectObjects(visibleAuras,false)" in html
+    assert "raycaster.intersectObjects(clusterAuras,false)" not in html
+
+
 def test_graph_search_query_syntax_is_embedded_in_2d_and_3d(tmp_path, monkeypatch):
     monkeypatch.setattr(B, "DIST", tmp_path)
     out_2d = B.render([], [])
