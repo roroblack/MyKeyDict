@@ -12,11 +12,11 @@
 
 | Field | Value |
 |---|---|
-| Active phase | 사용자 실사용 피드백 대응 완료: 그래프 시인성 개선(노드 간격·라벨 축약) + 키워드 중심 그래프(태그 백필+2D/3D 토글). 커밋 대기 중 |
+| Active phase | 사용자 실사용 피드백 대응: 그래프 3종 개선(연결 노드 거리 재수정·군집 오오라·시작 화면 옵션). 커밋 대기 중 |
 | Active plan | 없음(계획서 없는 애드혹 기능들 — `docs/reports/`에 정식 마일스톤 보고서 2종은 안 만듦, 이 트래커+HISTORY.md로만 추적. 3D 재확인·HARV-006만 정식 후속 항목) |
 | Next task | 이번 커밋 후, 남은 아이디어 후보(읽은 글 하이라이트·"실험적" 항목) 착수 여부는 사용자 결정 대기. `HARV-006`(스캔범위 재확인 필요)도 대기 |
-| Current status | relink 재보정(`15d2fd1`)·viewBox 방어(`c6461e0`)·그래프 시인성 개선(`af2e55e`) 커밋 완료. 키워드 중심 그래프만 코드+실 볼트 적용+실 브라우저 검증 끝내고 커밋 대기 중. GitHub push는 미실행(사용자 확인 대기). **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
-| Last updated | 2026-08-12 |
+| Current status | relink 재보정(`15d2fd1`)·viewBox 방어(`c6461e0`)·그래프 시인성 개선(`af2e55e`)·키워드 중심 그래프(`37ccba7`) 커밋 완료. 그래프 3종 개선(연결거리·군집 오오라·시작화면)만 코드+실 브라우저 검증 끝내고 커밋 대기 중. GitHub push는 미실행(사용자 확인 대기). **재확인 필요**: 3D "전체보기"/줌아웃 상한(TODO.md 기록, 이 세션 브라우저 프리뷰가 프레임 합성을 안 해서 끝까지 확인 못 함) |
+| Last updated | 2026-08-13 |
 
 ---
 
@@ -56,6 +56,7 @@ Update rules:
 | `Journal` | 데일리 노트 → M-Harvest 인박스 캡처 | 진행현황 아이디어(사용자 지시, Codex CLI 구현) | `DONE` | 기존 write_inbox/워터마크 재사용, 실 볼트 검증+원상복구 완료 |
 | `Graph-Clutter` | 노드 간격·라벨 축약 | 사용자 실사용 피드백(2026-08-12) | `DONE` | d3-force 파라미터 조정 + 14자 라벨 축약, 실 브라우저 실측(라벨 겹침 45→4쌍) |
 | `Keyword-Graph` | 태그 백필(규칙+임베딩) + 2D/3D 키워드 중심 그래프 토글 | 사용자 요청(2026-08-12, Codex CLI 구현+Claude 실볼트 완성) | `DONE` | `scripts/keywords.py` 신설. Codex 구현 후 Claude가 실 브라우저 검증 중 버그 3건 발견·수정(임베딩 과다포함, 토글 실제로 깨져있었음, 관리태그 누출). 최종 키워드 12개/엣지 68개, llm 2→8. pytest 191 passed |
+| `Graph-Cluster` | 연결 노드 거리 자동화 + 군집 오오라·확대 + 시작 화면 옵션 | 사용자 실사용 피드백(2026-08-13) | `DONE` | `labelSpan` 기반 링크 거리, union-find `component` id + 오오라 클릭 확대, `initialViewSelect`(localStorage). 실 브라우저 검증(라벨 겹침 3→0/263쌍, 군집 확대 scale 0.055→0.123). pytest 195 passed |
 
 ---
 
@@ -236,3 +237,4 @@ Hard fences:
 | 2026-08-12 (journal) | Claude+Codex | **데일리 노트 캡처(journal) `DONE`**(Codex CLI 구현). `.journal/YYYY-MM-DD.md`(git 비추적) 불릿을 `scripts/journal.py`가 M-Harvest의 기존 `write_inbox()`/`regen_inbox_md()`를 재사용해 `notes/_inbox/`·`INBOX.md`에 스테이징 — 새 파이프라인 안 만들고 `.harvest/state.json`의 `journal` 날짜별 불릿개수 워터마크만 추가해 기존 소스(git)와 나란히 증분 처리. **검토 중(직접 pytest 실행) 발견·수정한 실버그**: `harvest_journals()`가 상대경로 계산에 자기 모듈 전역 `ROOT`(항상 실 프로젝트 경로)를 참조해, `do_commit=False`를 줘도 `commit()` 호출 전에 무조건 실행되는 그 줄에서 `tmp_path` 기반 합성 테스트 2개가 `ValueError`로 죽음(실제 CLI 기본 경로는 항상 진짜 ROOT라 Codex의 실데이터 검증에선 안 드러났던 버그 — 합성 테스트와 실데이터 검증이 서로 다른 버그를 잡은 사례). `root=` 매개변수를 추가해 고치고 테스트 수정. 고친 뒤 실 볼트에 재검증: 테스트용 불릿 → dry-run(1개 확인) → `--no-commit` 실행 → `notes/_inbox/`·`INBOX.md` 실제 반영 확인 → 전부 원상복구(해시 대조로 확인). pytest **182 passed**(176+6). 커밋 `3423559`. |
 | 2026-08-12 (그래프 시인성) | Claude | **노드 간격·라벨 축약 `DONE`**(사용자 실사용 피드백: relink 재보정으로 엣지 38→263개가 되며 기존 레이아웃이 너무 촘촘해짐). d3-force `charge`/`link.distance`/`collide` 조정 + 라벨 14자 축약(hover/클릭 상세엔 전체 제목 유지), 2D·3D 동일 적용. 실 브라우저에서 d3 시뮬레이션 400틱 강제 실행(rAF 의존 없이 최종 배치 확보)으로 실측: 기존 파라미터+전체 라벨 45쌍 겹침 → 신규 14자축약+파라미터 4쌍(2628쌍 중). 커밋 `af2e55e`. |
 | 2026-08-12 (키워드 그래프) | Claude+Codex | **키워드 중심 그래프 `DONE`**(사용자 요청: "LLM 노드 클릭 → 관련 자료 전부 보기", Codex CLI 구현+Claude 실볼트 완성). `scripts/keywords.py` 신설 — 제목+`## 정의` 섹션만 스캔하는 규칙 기반 태그 백필(본문 전체/위키링크 섹션 스캔은 실측으로 실패 확인 — 다른 노트 제목이 오염원이었음) + 임베딩 centroid 보완. Codex 환경은 KURE-v1이 막혀(`WinError 10013`) 규칙 기반만 실 볼트 적용, Claude가 임베딩 보완을 이어받아 완료. **실 브라우저 검증 중 발견·수정한 버그 3건**: (1) 임베딩 보완이 "ml"/"dl"/"nlp"/"numpy" 같은 넓은 우산 개념을 18~49% 과다포함 — `mysql`(5개)/`numpy`(13개) 사이 자연스러운 gap 근거로 `max_embed_additions=8` 상한 신설, 116개 추가→11개로 정밀화. (2) 2D/3D 토글이 bipartite 노드 집합에 노트를 빠뜨려 클릭하면 실제로 "node not found" 예외로 깨져 있었음(정적 리뷰로는 못 잡았고 실제 클릭해보고 발견) — 키워드 노드+연결된 노트의 합집합으로 수정. (3) `build_keyword_graph()`가 `keywords.py`의 관리용 태그 제외 목록을 공유 안 해 "키워드:일자" 같은 죽은 노드가 새어나옴 — 상수 재사용으로 제거. 최종 실 볼트: 태그 33개 노트에 36개 추가(llm 2→8), 키워드 그래프 12노드/68엣지, 실 브라우저에서 토글→클릭→상세패널 정상 확인. pytest 191 passed. `KEYWORD_EMBED_THRESHOLD=0.65`/`max_embed_additions=8`은 llm 계열로만 실측(A-5, 일반화 미검증). |
+| 2026-08-13 (그래프 3종 개선) | Claude | **`DONE`**(사용자 실사용 피드백 3건). (1) 연결된 노드 사이 거리를 고정값(130) 대신 `labelSpan` 함수(반지름+라벨 길이)로 계산 — 전날 수정이 전역 반발력만 키워 연결 *안 된* 노드만 멀어지게 했던 것을 사용자가 정확히 지적, 라벨 겹침 3/263쌍→0/263쌍(fresh 시뮬레이션 400틱 old-vs-new 비교로 실측). (2) `build_graph()`에 union-find로 연결 성분(`component`) id 부여, 2D에 성분 크기 2 이상마다 오오라(3개↑는 convex hull, 2개는 캡슐) — 클릭 시 현재 줌에서 이미 화면에 다 들어와 있으면 `fitCluster()`로 그 군집만 확대, 항상 특징(주요 태그 top5·날짜범위·노트목록) 패널 표시, 키워드 모드 전환 시 숨김. (3) 시작 화면 옵션(전체보기/최근 작업 노드) select 추가, `localStorage` 유지, 2D는 `sim.on("end.initial",...)`(자기 해제형이라 드래그 재가열 때 화면 안 되돌림) 3D는 기존 `onEngineStop`에 합침(`onEngineStopOnce`). 실 브라우저 검증: 군집 클릭 시 실제 확대(scale 0.055→0.123), 시작화면 select 즉시 반영, 키워드 모드 토글 시 오오라 숨김/복원, 콘솔 에러 0건. `svg.transition()` 애니메이션은 이 세션 프리뷰가 rAF를 안 돌려 검증 불가해 기존 "전체보기" 버튼과 같은 즉시 적용(`svg.call`)으로 통일. pytest 195 passed. |

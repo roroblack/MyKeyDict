@@ -145,6 +145,27 @@ def build_graph(notes):
         nd["degree"] = deg.get(nd["id"], 0)
 
     isolated = [nd["id"] for nd in nodes if nd["degree"] == 0]
+
+    # 연결 성분(클러스터) — union-find. 그래프 UI의 "군집 오오라"·군집 확대 클릭 기능이 소비한다.
+    parent = {nd["id"]: nd["id"] for nd in nodes}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for e in edges:
+        ra, rb = find(e["source"]), find(e["target"])
+        if ra != rb:
+            parent[ra] = rb
+    comp_id = {}
+    for nd in nodes:
+        root = find(nd["id"])
+        if root not in comp_id:
+            comp_id[root] = len(comp_id)
+        nd["component"] = comp_id[root]
+
     return nodes, edges, broken, isolated
 
 
@@ -285,7 +306,7 @@ function toggleGraphMode(){
     const linkedNoteIds=new Set(DATA.keywordLinks.map(l=>l.target.id||l.target));
     ns=DATA.keywordNodes.concat(DATA.nodes.filter(n=>linkedNoteIds.has(n.id)));
   }
-  sim.stop(); sim.nodes(ns); sim.force("link",d3.forceLink(ls).id(d=>d.id).distance(130).strength(.4));
+  sim.stop(); sim.nodes(ns); sim.force("link",d3.forceLink(ls).id(d=>d.id).distance(d=>24+labelSpan(d.source)+labelSpan(d.target)).strength(.4));
   link=link.data(ls).join("line").attr("class","link"); node=node.data(ns).join("g").attr("class","node"); node.selectAll("*").remove();
   const kwSel=node.filter(d=>d.keyword), noteSel=node.filter(d=>!d.keyword);
   kwSel.append("rect").attr("x",d=>-(8+d.count)).attr("y",d=>-(8+d.count)).attr("width",d=>16+d.count*2).attr("height",d=>16+d.count*2).attr("fill","#9c755f").on("click",(e,d)=>{showKeyword(d);e.stopPropagation();});
@@ -294,6 +315,7 @@ function toggleGraphMode(){
   noteSel.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
   sim.alpha(1).restart(); document.getElementById("graphModeToggle").textContent=graphMode==="notes"?"키워드 중심":"노트 중심";
   document.getElementById("s-n").textContent=ns.length; document.getElementById("s-e").textContent=ls.length;
+  auraLayer.style("display",graphMode==="notes"?null:"none");  // 군집은 노트 그래프 개념 — 키워드 모드에선 숨김
 }
 document.getElementById("graphModeToggle").onclick=toggleGraphMode;
 """
@@ -346,6 +368,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .node text.hot{fill:var(--ink);}
   .node.dim{opacity:.2;}
   .link.dim{opacity:.12;}
+  .aura{cursor:pointer;transition:fill-opacity .15s,stroke-opacity .15s;}
+  .aura:hover{fill-opacity:.28 !important;}
 
   aside{background:var(--panel);border-left:1px solid var(--line);
     padding:18px 16px;overflow-y:auto;}
@@ -449,6 +473,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div><span class="dot" style="background:var(--soon)"></span>3일 내 복습</div>
       <div><span class="dot" style="background:var(--ok)"></span>여유</div>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__ · 노드 크기 = 연결 수 · 단일 파일</div>
+      <div style="margin-top:8px;color:#aaaaa3">시작 화면:
+        <select id="initialViewSelect" style="font-size:11px;font-family:var(--mono);">
+          <option value="fit">전체보기</option>
+          <option value="recent">최근 작업 노드</option>
+        </select>
+      </div>
     </div>
   </aside>
 </div>
@@ -488,13 +518,21 @@ function dueColor(d){
 }
 const svg=d3.select("#graph").attr("viewBox",[0,0,W,H]);
 const g=svg.append("g");
+const auraLayer=g.append("g").attr("class","auras");  // link/node보다 먼저 append → 항상 뒤에 그려짐
 // 최소 줌 0.3은 노드가 늘면서 실제 레이아웃 스케일(수천 단위)보다 훨씬 작아서 아무리 축소해도
 // 전체가 안 보이는 문제가 있었다(2026-08-11 사용자 실사용 보고로 발견). 넉넉하게 낮춘다 +
 // "전체보기" 버튼(fitToView)이 실제 노드 좌표로 정확히 맞춰준다.
 const zoomBehavior=d3.zoom().scaleExtent([0.05,4]).on("zoom",e=>g.attr("transform",e.transform));
 svg.call(zoomBehavior);
+function truncLabel(s){ return s.length>14 ? s.slice(0,14)+"…" : s; }
+// 연결된 두 노드 사이 거리는 라벨 길이에 비례해야 한다 — 고정 거리(130)를 쓰면 라벨이 긴 노드끼리
+// 연결됐을 때 텍스트가 서로 겹친다(2026-08-13 사용자 실사용 지적: "연결 안 된 노드 사이만 멀어지고
+// 정작 연결된 노드 사이는 그대로라 긴 이름이 안 보임"). 노드 반지름(6+degree*2)만큼의 여백 뒤에
+// 라벨(최대 14자, 문자당 약 9px로 실측 — 이전 겹침 계산에서 쓴 값과 동일)이 붙으므로, 두 노드의
+// "반지름+라벨" 길이를 합쳐 링크 거리로 쓴다.
+function labelSpan(n){ const label=n.keyword?n.label:n.id; return 6+(n.degree||0)*2+Math.min(label.length,14)*9+14; }
 let sim=d3.forceSimulation(DATA.nodes)
-  .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(130).strength(.4))
+  .force("link",d3.forceLink(DATA.links).id(d=>d.id).distance(d=>24+labelSpan(d.source)+labelSpan(d.target)).strength(.4))
   .force("charge",d3.forceManyBody().strength(-520))
   .force("center",d3.forceCenter(W/2,H/2))
   .force("collide",d3.forceCollide(d=>26+d.degree*2.4));
@@ -507,13 +545,66 @@ let node=g.append("g").selectAll("g").data(DATA.nodes).join("g").attr("class","n
 node.append("circle").attr("r",d=>6+d.degree*2)
   .attr("fill",d=>palette(d.tag)).attr("stroke",dueColor).attr("stroke-width",2.5)
   .on("click",(e,d)=>{select(d);e.stopPropagation();});
-function truncLabel(s){ return s.length>14 ? s.slice(0,14)+"…" : s; }
 node.append("text").attr("x",d=>9+d.degree*2).attr("dy",4).text(d=>truncLabel(d.id));
 node.append("title").text(d=>d.id);
+
+// 노드 군집(연결 성분) "오오라" — 사용자 요청(2026-08-13): 축소된 상태에서 군집 전체가 화면에
+// 들어와 있으면 클릭해서 그 군집만 확대해서 보고 특징(주요 태그·기간)을 보고 싶다는 요청.
+// 고립 노드(성분 크기 1)는 오오라 없음 — 원 자체가 이미 그 노드를 표시하므로 중복.
+const auraColor=d3.scaleOrdinal(d3.schemePastel2);
+function auraPath(pts){
+  if(pts.length>=3){
+    const hull=d3.polygonHull(pts);
+    if(!hull) return null;
+    const c=d3.polygonCentroid(hull);
+    const padded=hull.map(([x,y])=>{const dx=x-c[0],dy=y-c[1],len=Math.hypot(dx,dy)||1;return [x+dx/len*26,y+dy/len*26];});
+    return "M"+padded.map(p=>p.join(",")).join("L")+"Z";
+  }
+  if(pts.length===2){
+    const [a,b]=pts, dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len*26, ny=dx/len*26;
+    return `M${a[0]+nx},${a[1]+ny}L${b[0]+nx},${b[1]+ny}A26,26 0 0 1 ${b[0]-nx},${b[1]-ny}L${a[0]-nx},${a[1]-ny}A26,26 0 0 1 ${a[0]+nx},${a[1]+ny}Z`;
+  }
+  return null;
+}
+function fitCluster(ns){
+  const xs=ns.map(n=>n.x), ys=ns.map(n=>n.y);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const pad=70;
+  const w=Math.max(1,x1-x0+pad*2), h=Math.max(1,y1-y0+pad*2);
+  const scale=Math.max(0.05,Math.min(W/w,H/h,4));
+  const tx=W/2-scale*(x0+x1)/2, ty=H/2-scale*(y0+y1)/2;
+  svg.call(zoomBehavior.transform, d3.zoomIdentity.translate(tx,ty).scale(scale));
+}
+function showClusterInfo(ns){
+  const tagCounts={};
+  ns.forEach(n=>{(n.tags||[]).forEach(t=>{tagCounts[t]=(tagCounts[t]||0)+1;});});
+  const topTags=Object.entries(tagCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([t,c])=>`${esc(t)}(${c})`).join(", ")||"-";
+  const dates=ns.map(n=>n.created).filter(Boolean).sort();
+  const dateRange=dates.length?`${dates[0]} ~ ${dates[dates.length-1]}`:"-";
+  document.getElementById("detail").innerHTML=`<h2>노드 군집 (${ns.length}개)</h2><div class="meta">주요 태그: ${topTags}<br>기간: ${dateRange}</div>`+ns.map(n=>`<div class="backlinks"><a onclick="goNode('${n.id.replace(/'/g,"\\'")}')">${esc(n.id)}</a></div>`).join("");
+}
+function onAuraClick(ns){
+  const t=d3.zoomTransform(svg.node());
+  const xs=ns.map(n=>n.x), ys=ns.map(n=>n.y);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const sx0=t.applyX(x0), sx1=t.applyX(x1), sy0=t.applyY(y0), sy1=t.applyY(y1);
+  const alreadyFits=sx0>=-40 && sx1<=W+40 && sy0>=-40 && sy1<=H+40;
+  if(alreadyFits) fitCluster(ns);
+  showClusterInfo(ns);
+}
+const componentGroups=d3.groups(DATA.nodes, n=>n.component).filter(d=>d[1].length>=2);
+let aura=auraLayer.selectAll("path").data(componentGroups, d=>d[0]).join("path")
+  .attr("class","aura")
+  .attr("fill",d=>auraColor(d[0])).attr("fill-opacity",.16)
+  .attr("stroke",d=>auraColor(d[0])).attr("stroke-opacity",.35).attr("stroke-width",1.5)
+  .on("click",(e,d)=>{onAuraClick(d[1]);e.stopPropagation();});
+
 sim.on("tick",()=>{
   link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
       .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
   node.attr("transform",d=>`translate(${d.x},${d.y})`);
+  aura.attr("d",d=>auraPath(d[1].map(n=>[n.x,n.y])));
 });
 document.getElementById("s-n").textContent=DATA.nodes.length;
 document.getElementById("s-e").textContent=DATA.links.length;
@@ -530,6 +621,30 @@ function fitToView(){
   svg.call(zoomBehavior.transform, d3.zoomIdentity.translate(tx,ty).scale(scale));
 }
 document.getElementById("fitBtn").onclick=fitToView;
+
+// 시작 화면 옵션(사용자 요청, 2026-08-13) — localStorage에 저장해 다음 방문에도 유지.
+// "최근 작업 노드"는 note.created(frontmatter 생성일) 최댓값 노드를 확대해서 보여준다.
+const INITIAL_VIEW_KEY="mkd_initial_view";
+const initialViewSelect=document.getElementById("initialViewSelect");
+initialViewSelect.value=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
+initialViewSelect.onchange=()=>{localStorage.setItem(INITIAL_VIEW_KEY,initialViewSelect.value);applyInitialView();};
+function applyInitialView(){
+  const mode=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
+  if(mode==="recent"){
+    const withDate=DATA.nodes.filter(n=>n.created);
+    if(withDate.length){
+      const recent=withDate.reduce((a,b)=>a.created>b.created?a:b);
+      const scale=1.4;
+      const tx=W/2-scale*recent.x, ty=H/2-scale*recent.y;
+      svg.call(zoomBehavior.transform, d3.zoomIdentity.translate(tx,ty).scale(scale));
+      return;
+    }
+  }
+  fitToView();
+}
+// 물리 레이아웃이 자연스럽게 안정(alpha<alphaMin)된 첫 시점에만 적용 — 이후 드래그로 인한
+// 재가열·재안정 때는(namespaced 리스너를 스스로 해제해) 사용자가 옮긴 화면을 되돌리지 않는다.
+sim.on("end.initial",()=>{applyInitialView();sim.on("end.initial",null);});
 
 const tags=[...new Set(DATA.nodes.map(n=>n.tag))].sort();
 const tf=document.getElementById("tagfilters");
@@ -879,6 +994,12 @@ HTML_3D = r"""<!DOCTYPE html>
         <span class="dot" style="background:var(--soon);margin-left:10px"></span>3일 내
         <span class="dot" style="background:var(--ok);margin-left:10px"></span>여유</div>
       <div style="margin-top:8px;color:#aaaaa3">생성 __GEN__</div>
+      <div style="margin-top:8px;color:#aaaaa3">시작 화면:
+        <select id="initialViewSelect" style="font-size:11px;font-family:var(--mono);">
+          <option value="fit">전체보기</option>
+          <option value="recent">최근 작업 노드</option>
+        </select>
+      </div>
     </div>
   </aside>
 </div>
@@ -939,7 +1060,7 @@ const Graph = ForceGraph3D()(elem)
   .warmupTicks(80)
   .cooldownTicks(60)
   .onNodeClick(n => { showDetail(n); focusNode(n); })
-  .onEngineStop(applyZoomOutCap);
+  .onEngineStop(onEngineStopOnce);
 
 // 스크롤 줌아웃 상한. 3d-force-graph 기본 컨트롤은 줌아웃에 한도가 없어서, 계속 굴리면 노드가 전부
 // 화면 밖(빈 허공)으로 사라질 때까지 멀어질 수 있었다(2026-08-11 사용자 실사용 보고: "화면축소
@@ -956,6 +1077,13 @@ const Graph = ForceGraph3D()(elem)
 function applyZoomOutCap(){
   const hypots=DATA.nodes.map(n=>Math.hypot(n.x||0,n.y||0,n.z||0)).filter(h=>h>0);
   if(hypots.length) Graph.controls().maxDistance = Math.max(...hypots)*3;
+}
+// onEngineStop은 물리 레이아웃이 warmup+cooldown을 끝낼 때마다 불릴 수 있다 — 시작 화면 적용은
+// 첫 번째 안정화 때 딱 한 번만(이후엔 사용자가 옮긴 카메라를 되돌리면 안 됨).
+let initialViewApplied=false;
+function onEngineStopOnce(){
+  applyZoomOutCap();
+  if(!initialViewApplied){ initialViewApplied=true; applyInitialView(); }
 }
 
 function nodeOf(x){ return typeof x === "object" ? x : byId[x]; }
@@ -1027,6 +1155,23 @@ function focusNode(node){
 // 추측 아님). 노드 좌표를 직접 계산할 필요 없이 라이브러리가 실제 바운딩박스로 정확히 맞춰준다.
 function fitToView(){ Graph.zoomToFit(1000, 60); }
 document.getElementById("fitBtn").onclick=fitToView;
+
+// 시작 화면 옵션(사용자 요청, 2026-08-13) — 2D와 동일한 localStorage 키 공유.
+const INITIAL_VIEW_KEY="mkd_initial_view";
+const initialViewSelect=document.getElementById("initialViewSelect");
+initialViewSelect.value=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
+initialViewSelect.onchange=()=>{localStorage.setItem(INITIAL_VIEW_KEY,initialViewSelect.value);applyInitialView();};
+function applyInitialView(){
+  const mode=localStorage.getItem(INITIAL_VIEW_KEY)||"fit";
+  if(mode==="recent"){
+    const withDate=DATA.nodes.filter(n=>n.created);
+    if(withDate.length){
+      focusNode(withDate.reduce((a,b)=>a.created>b.created?a:b));
+      return;
+    }
+  }
+  fitToView();
+}
 
 document.getElementById("s-n").textContent=DATA.nodes.length;
 document.getElementById("s-e").textContent=DATA.links.length;

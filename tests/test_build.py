@@ -89,16 +89,20 @@ def test_3d_focus_distance_scales_with_layout_not_hardcoded(tmp_path, monkeypatc
 # 갈 수 있었다(2026-08-11, 실사용자 보고: "화면축소 너무 과하게 되고 노드 아무것도 안보이는 화면밖
 # 까지 나가짐"). 상한(maxDistance) + "전체보기" 복귀 버튼 둘 다 추가. ──
 def test_3d_zoom_out_has_layout_relative_cap(tmp_path, monkeypatch):
-    """onEngineStop(레이아웃 물리 시뮬레이션이 완전히 끝난 뒤 정확히 한 번 불리는, vendor 번들이
-    실제로 공개하는 콜백)에 상한 계산을 건다. **검증 한계**: 이 세션의 브라우저 프리뷰가 프레임을
-    합성하지 않는 상태라(스크린샷 자체가 실패) requestAnimationFrame도 애니메이션 카메라 이동도
-    전혀 동작을 안 해서, onEngineStop이 실제로 불리고 maxDistance가 실제로 걸리는지는 이 세션에서
-    끝까지 확인 못 했다 — 여기서는 API가 실제로 존재하고 우리 코드가 올바른 패턴으로 등록했는지만
-    잠근다(vendor 번들 자체에서 onEngineStop 실존 여부 재확인 포함). 실제 사용자 브라우저 재확인 필요."""
+    """onEngineStop(레이아웃 물리 시뮬레이션이 완전히 끝난 뒤 불리는, vendor 번들이 실제로 공개하는
+    콜백)에 상한 계산을 건다. 2026-08-13부터 같은 콜백이 "시작 화면" 옵션(applyInitialView)도 함께
+    첫 안정화 시점에 트리거해야 해서 onEngineStopOnce로 묶었다 — applyZoomOutCap 자체는 그 안에서
+    여전히 호출된다. **검증 한계**: 이 세션의 브라우저 프리뷰가 프레임을 합성하지 않는 상태라(스크린샷
+    자체가 실패) requestAnimationFrame도 애니메이션 카메라 이동도 전혀 동작을 안 해서, onEngineStop이
+    실제로 불리고 maxDistance가 실제로 걸리는지는 이 세션에서 끝까지 확인 못 했다 — 여기서는 API가
+    실제로 존재하고 우리 코드가 올바른 패턴으로 등록했는지만 잠근다(vendor 번들 자체에서 onEngineStop
+    실존 여부 재확인 포함). 실제 사용자 브라우저 재확인 필요."""
     monkeypatch.setattr(B, "DIST", tmp_path)
     out = B.render_3d([], [])
     html = out.read_text(encoding="utf-8")
-    assert ".onEngineStop(applyZoomOutCap)" in html
+    assert ".onEngineStop(onEngineStopOnce)" in html
+    assert "function onEngineStopOnce(){" in html
+    assert "applyZoomOutCap();" in html
     assert "function applyZoomOutCap(){" in html
     assert "Graph.controls().maxDistance" in html
     assert "Math.max(...hypots)*3" in html, "고정 상한이 아니라 실제 레이아웃 최대 거리에 비례해야 함"
@@ -151,6 +155,41 @@ def test_2d_svg_viewbox_clamps_against_negative_width(tmp_path, monkeypatch):
     html = B.render([], []).read_text(encoding="utf-8")
     assert "const W = Math.max(200, window.innerWidth - 330)" in html
     assert "H = Math.max(200, window.innerHeight)" in html
+
+
+def test_link_distance_scales_with_label_length_2d(tmp_path, monkeypatch):
+    """고정 링크 거리(130)는 라벨이 긴 노드끼리 연결되면 텍스트가 겹친다(2026-08-13 사용자 실사용
+    지적: "연결 안 된 노드 사이만 멀어지고 정작 연결된 노드 사이는 그대로"). 라벨 길이 기반 함수로
+    거리를 계산하는지 잠근다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    html = B.render([], []).read_text(encoding="utf-8")
+    assert "function labelSpan(n){" in html
+    assert ".distance(d=>24+labelSpan(d.source)+labelSpan(d.target))" in html
+    assert ".distance(130)" not in html, "고정 거리로 되돌아가면 안 됨"
+
+
+def test_cluster_aura_present_in_2d(tmp_path, monkeypatch):
+    """연결 성분(군집) 오오라 — 화면에 군집 전체가 들어와 있을 때 클릭하면 그 군집만 확대하고
+    특징(주요 태그·기간)을 보여준다(2026-08-13 사용자 요청)."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    html = B.render([], []).read_text(encoding="utf-8")
+    assert "function auraPath(pts){" in html
+    assert "function fitCluster(ns){" in html
+    assert "function showClusterInfo(ns){" in html
+    assert "function onAuraClick(ns){" in html
+    assert 'auraLayer.selectAll("path")' in html
+    assert "d3.polygonHull(pts)" in html
+
+
+def test_initial_view_setting_present_2d_and_3d(tmp_path, monkeypatch):
+    """시작 화면 옵션(전체보기/최근 작업 노드, 2026-08-13 사용자 요청) — localStorage persist."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"), B.render_3d([], []).read_text(encoding="utf-8")):
+        assert 'id="initialViewSelect"' in html
+        assert 'option value="fit"' in html
+        assert 'option value="recent"' in html
+        assert "function applyInitialView(){" in html
+        assert 'localStorage.getItem(INITIAL_VIEW_KEY)' in html
 
 
 # ── 복습 히트맵 + 골칫거리 노트(review.py의 lapses/.review_log.jsonl 소비 쪽) ──────────
@@ -207,6 +246,25 @@ def test_build_graph_node_carries_explicit_lapses():
     }]
     nodes, edges, broken, isolated = B.build_graph(notes)
     assert nodes[0]["lapses"] == 4 and nodes[0]["ease"] == 1.5
+
+
+def test_build_graph_assigns_component_ids_for_cluster_aura():
+    """그래프 UI의 군집 오오라·클릭 확대 기능이 노드의 연결 성분(component)을 소비한다.
+    A-B-C는 서로 연결(같은 component), D는 고립(다른 component)이어야 한다."""
+    notes = [
+        {"term": "A", "aliases": [], "tags": [], "links": ["B"], "created": "", "review": {},
+         "year": "2026", "week": "W01", "body": "", "path": "a"},
+        {"term": "B", "aliases": [], "tags": [], "links": ["C"], "created": "", "review": {},
+         "year": "2026", "week": "W01", "body": "", "path": "b"},
+        {"term": "C", "aliases": [], "tags": [], "links": [], "created": "", "review": {},
+         "year": "2026", "week": "W01", "body": "", "path": "c"},
+        {"term": "D", "aliases": [], "tags": [], "links": [], "created": "", "review": {},
+         "year": "2026", "week": "W01", "body": "", "path": "d"},
+    ]
+    nodes, edges, broken, isolated = B.build_graph(notes)
+    by_id = {n["id"]: n for n in nodes}
+    assert by_id["A"]["component"] == by_id["B"]["component"] == by_id["C"]["component"]
+    assert by_id["D"]["component"] != by_id["A"]["component"]
 
 
 def test_render_2d_embeds_review_log_and_review_panel(tmp_path, monkeypatch):
