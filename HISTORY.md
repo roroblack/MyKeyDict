@@ -7,6 +7,30 @@
 
 ## 2026-08-13
 
+### M-Web WEB-001: GitHub 저장소 연결(정적, 서버 없음) — 계획서 [plan_M-Web_20260813_1713.md](plans/plan_M-Web_20260813_1713.md)
+
+- **배경**: 사용자가 "Vercel 배포 가능?"으로 시작해, 대화 중 스코프를 직접 좁혀나감 — 브라우저
+  임베딩 불필요(각자 로컬 컴퓨팅 자원으로), 멀티유저 "인증 시스템" 자체가 불필요(공유되는 상태가
+  없으므로), 최종적으로 "정적 서버에서 가능한 구성으로" 확정. 결과: 서버 0개, 각자 GitHub PAT를
+  자기 브라우저에만 저장해서 자기 저장소를 직접 읽는 구조.
+- **신규**: `web/github-client.js`(GitHub REST API 클라이언트 — tree/contents fetch, PAT 선택적,
+  base64→UTF-8 디코딩, rate limit 감지), `web/index.html`(WEB-001 테스트 하니스: owner/repo+PAT
+  입력 → 연결 → 파일 목록/내용 표시). `.claude/launch.json`에 `web` 개발서버(8421) 추가.
+- **실 검증(공개 저장소라 PAT 없이도 가능 — `roroblack/MyKeyDict`가 public임을 먼저 확인)**:
+  실 브라우저에서 실제 GitHub API 호출 — tree API로 89개 노트 파일 발견(origin/main이 로컬 HEAD
+  보다 17커밋 뒤처져 있어 로컬 73개와 다름, 예상된 차이), 15개 파일 실제 fetch+디코딩 성공(한글
+  콘텐츠 글자 수까지 정상 확인). 이후 비인증 요청 한도(60/시간)를 실제로 초과시켜 rate limit 처리
+  경로도 실제 GitHub 403 응답으로 검증.
+- **실 테스트 중 발견한 것(추측 아님, 콘솔에서 직접 확인)**: GitHub Contents API의 403(rate limit)
+  응답에는 CORS 헤더가 없어서, 브라우저가 응답 자체를 읽지 못하고 그냥 "Failed to fetch"(네트워크
+  레벨 실패)로 뭉뚱그려버린다 — 정상 응답(2xx)에는 CORS가 있지만 에러 응답엔 없는 케이스. 이 때문에
+  동시 요청 다수가 몰릴 때 일부는 깔끔한 403으로, 일부는 원인을 알 수 없는 "Failed to fetch"로
+  나타남. `ghFetch()`의 `fetch()` 호출을 try/catch로 감싸 네트워크 레벨 실패에도 "PAT 추가하라"는
+  동일한 힌트를 주도록 수정 — 합성 fetch 실패(mock)로 재검증.
+- base64↔UTF-8 왕복 변환(한글+이모지 혼합 문자열)도 직접 검증 — 정확히 일치.
+- **다음(WEB-002)**: `scripts/vault.py`의 frontmatter 파싱을 JS로 포팅.
+
+
 ### 3D 군집 오오라 (사용자 요청: "3D 환경에서도 줌아웃 일정 이상 되면 오오라 생기게")
 
 - 2D에만 있던 "군집(연결 성분) 오오라" 기능을 3D에도 추가(Codex CLI 구현, 필요한 vendor API를

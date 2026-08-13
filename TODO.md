@@ -121,6 +121,14 @@
   클릭에 잡히던 문제 → `visibleAuras` 필터 추가. pytest 199 passed. 실제 카메라 애니메이션은
   기존 3D 항목들과 동일하게 실 브라우저 재확인 필요. 상세: [HISTORY.md](HISTORY.md) 2026-08-13 ✅
 
+- [x] **M-Web WEB-001**(사용자 지시, 설계서 [plan_M-Web_20260813_1713.md](docs/plans/plan_M-Web_20260813_1713.md)):
+  GitHub 저장소를 정적/서버 없이 연결하는 첫 슬라이스. `web/github-client.js`(tree/contents fetch,
+  PAT 선택적) + `web/index.html`(테스트 하니스). 실 공개 저장소(`roroblack/MyKeyDict`)로 검증:
+  89개 노트 파일 발견, 15개 실제 fetch+UTF-8 디코딩 성공, rate limit(60/시간) 실제로 넘겨서 에러
+  처리 경로까지 검증. GitHub 403 응답에 CORS 헤더가 없어 "Failed to fetch"로 뭉뚱그려지는 것을
+  실측 발견, 힌트 메시지 추가로 수정. 다음: WEB-002(vault.py 파싱을 JS로 포팅). 상세:
+  [HISTORY.md](HISTORY.md) 2026-08-13 ✅
+
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
   전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"
