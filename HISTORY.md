@@ -5,6 +5,57 @@
 
 ---
 
+## 2026-08-14 (WEB-004)
+
+### M-Web WEB-004: build.py의 D3/Three.js 렌더링 코드를 web/과 공유
+
+- **배경**: 계획서(§3.3)는 "기존 D3/Three.js 렌더링 스크립트는 대부분 재사용 가능 — `DATA`를
+  fetch 결과로 채우기만 하면 된다"고 전제했다. 실제로는 그 JS가 `scripts/build.py`의 Python
+  삼중따옴표 문자열(`HTML_TEMPLATE`/`HTML_3D`, 도합 800줄 가까이) 안에 직접 박혀있어서, 재사용하려면
+  그 JS 몸통을 별도 파일로 빼내는 리팩터링이 먼저 필요했다.
+- **추출(스크립트 보조, 수작업 복붙 안 함)**: `MODE_2D_SCRIPT`/`MODE_3D_SCRIPT`가 이미 `<!--MODE_2D-->`
+  마커로 스플라이스되는 구조였으므로, 이 둘을 미리 합쳐서 `web/graph-2d.js`/`web/graph-3d.js`로
+  한 번에 추출했다. Python 스크립트로 정확한 줄 번호를 슬라이스하고, 추출 직후 원본 slice와
+  바이트 단위로 동일한지 assert로 검증(수작업 전사 시 생기는 오타 위험 원천 차단).
+- **DATA 주입 방식 변경**: 기존엔 Python이 JS 파일 텍스트 안의 `__DATA__`/`__REVIEW_LOG__`를
+  문자열 치환했다. 이러면 웹 앱이 같은 파일을 쓰려면 런타임에 똑같은 텍스트 치환을 재구현해야 해서,
+  대신 JS 쪽을 `const DATA = window.MKD_DATA;`/`const REVIEW_LOG = window.MKD_REVIEW_LOG;`로 바꿔
+  전역 변수를 직접 읽게 했다. Python은 이제 JS 파일을 **그대로**(치환 없이) 읽고, 그 앞에
+  `window.MKD_DATA={...};window.MKD_REVIEW_LOG={...};` 한 줄만 덧붙인다 — 웹 앱도 똑같이 이 전역만
+  설정하면 되므로 두 갈래가 완전히 같은 파일을 로드한다.
+- **실 브라우저에서 발견·수정한 버그**: 처음엔 그 부트스트랩 줄을 `<script>window.MKD_DATA=...;</script>`
+  로 자체 `<script>` 태그로 감쌌는데, 이게 `HTML_TEMPLATE`의 **이미 열려있는** `<script>` 안에
+  끼워넣어지는 자리라 `<script>` 태그가 중첩됐다 — 브라우저가 첫 `</script>`에서 조기 종료해버려서
+  이후의 진짜 그래프 JS 전체가 그냥 HTML 텍스트로 취급되며 "Unexpected token '<'"로 그래프가 완전히
+  깨졌다. 정적 검사(pytest)로는 안 잡히고 실제로 열어봐야만 보이는 버그 — `<script>` 태그를 빼고
+  순수 JS 구문만 남기도록 수정, 재빌드해 실 브라우저(2D·3D 둘 다, 신선한 탭)에서 콘솔 에러 0건·
+  `window.MKD_DATA`/`DATA` 정상 채워짐·키워드 모드·설정 패널 전부 정상 동작 확인. 회귀 테스트
+  (`test_render_bootstrap_does_not_nest_script_tags`) 추가.
+- **회귀 검증(리팩터링이 기존 정적 빌드를 안 깼는지)**: `git stash`로 리팩터링 전 코드를 복원해
+  `dist/graph.html`/`graph-3d.html`을 한 번 빌드하고, 리팩터링 후 코드로 다시 빌드해 두 출력을
+  바이트 단위로 diff — 공백 줄 1개(마커 스플라이스 방식 차이로 생긴 인공물, 기능적으로 무해) 외엔
+  완전히 동일. 전체 pytest 199개(리팩터링 전과 같은 개수, 문자열 존재 검증 위주라 소스가 파일이든
+  인라인 문자열이든 최종 HTML이 같으면 그대로 통과) + 신규 회귀 케이스 2개 = 201 passed.
+- **웹 앱 페이지 신설**: `web/graph.html` = 추출한 HTML+CSS 셸(`HTML_TEMPLATE`의 마크업 부분,
+  마찬가지로 원본과 바이트 대조 검증) + 저장소 fetch→파싱→그래프 구성 부트스트랩(localStorage의
+  `mkd_web_repo`/`mkd_web_token` 사용, WEB-001~003이 이미 만든 함수 재사용) + `window.MKD_DATA`
+  설정 후 `graph-2d.js`를 동적으로 로드. `web/index.html`(WEB-001~003 테스트 하니스)에 연결 성공 시
+  "그래프 보기" 링크 추가.
+- **실 검증**: 이 시점에 GitHub 비인증 API 한도(60/시간)가 아직 회복 안 돼 있어(`api.github.com/rate_limit`
+  로 직접 확인), 실 GitHub 재호출 대신 실 볼트 73노트 데이터를 로컬에서 스텁으로 주입하는 임시 테스트
+  페이지로 **렌더링 통합 자체**(WEB-004의 진짜 신규 부분)를 검증 — 실제 GitHub fetch 메커니즘은
+  WEB-001에서 이미 실측 완료라 다시 부담 안 줌. 신선한 탭에서: 콘솔 에러 0건, 노드 73·연결 263·
+  키워드 노드 12·고립 5 정상 표시, 키워드 모드 토글(63개로 전환 후 원복), 설정 패널 열림, 노드
+  클릭 시 상세 패널에 정확한 제목("0511 학습 노트: MySQL DBMS 입문") 표시, 군집 오오라 4개 정상
+  렌더링까지 확인. 검증에 쓴 임시 파일(`_test_graph_stub.html`, `_verify_graph_reference.json`)은
+  삭제.
+- vendor 라이브러리(d3.min.js)도 `web/vendor/`에 복사 — js-yaml과 같은 이유(WEB-002 참고)로
+  `web/`이 배포 디렉터리 구조와 무관하게 자체 완결적이도록.
+- **한계**: 3D(`web/graph-3d.html`에 해당하는 페이지)는 아직 안 만듦 — 2D만 이번 슬라이스에서 완성.
+  실 GitHub 저장소로 `web/graph.html`을 열어보는 완전한 end-to-end(가짜 데이터가 아니라 진짜
+  fetch)는 rate limit이 풀린 뒤 재확인 필요.
+- pytest 201 passed(신규 2케이스).
+
 ## 2026-08-14 (WEB-003)
 
 ### M-Web WEB-003: build_graph/build_keyword_graph JS 포팅

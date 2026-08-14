@@ -359,7 +359,10 @@ def test_render_defaults_to_reading_real_review_log_when_not_passed(tmp_path, mo
     monkeypatch.setattr(B, "REVIEW_LOG", tmp_path / ".review_log.jsonl")  # 존재하지 않음 -> {}
     out = B.render([], [])
     html = out.read_text(encoding="utf-8")
-    assert "const REVIEW_LOG = {};" in html
+    # M-Web WEB-004: graph-2d.js now reads window.MKD_REVIEW_LOG (set by a bootstrap <script>)
+    # instead of a text-substituted literal, so the same file loads unmodified in the web app too.
+    assert "window.MKD_REVIEW_LOG={};" in html
+    assert "const REVIEW_LOG = window.MKD_REVIEW_LOG;" in html
 
 
 def test_keyword_graph_excludes_singletons_and_is_bipartite():
@@ -392,3 +395,37 @@ def test_keyword_graph_data_and_mode_toggle_embedded_2d_and_3d(tmp_path, monkeyp
         assert 'id="graphModeToggle"' in html
         assert "function toggleGraphMode()" in html
         assert "DATA.keywordNodes" in html and "DATA.keywordLinks" in html
+
+
+# ── M-Web WEB-004: graph-2d.js/graph-3d.js were extracted out of build.py's Python string
+# templates into standalone files (web/graph-2d.js, web/graph-3d.js) so the web app can load
+# the exact same rendering code, with only the DATA source differing. ──────────────────────
+def test_graph_js_files_are_shared_between_static_build_and_web_app():
+    """web/graph-2d.js·web/graph-3d.js가 실제로 존재하고, Python 빌드가 읽는 파일과 동일한
+    경로를 가리키는지 확인 — 두 갈래로 갈라져 나중에 몰래 달라지는 걸 막는다."""
+    assert B.GRAPH_2D_JS == B.ROOT / "web" / "graph-2d.js"
+    assert B.GRAPH_3D_JS == B.ROOT / "web" / "graph-3d.js"
+    assert B.GRAPH_2D_JS.exists() and B.GRAPH_3D_JS.exists()
+    for path in (B.GRAPH_2D_JS, B.GRAPH_3D_JS):
+        text = path.read_text(encoding="utf-8")
+        # window.MKD_DATA/MKD_REVIEW_LOG (not the old __DATA__ text-placeholder) so the file
+        # loads unmodified via a plain <script src> in the web app -- no runtime substitution.
+        assert "const DATA = window.MKD_DATA;" in text
+        assert "const REVIEW_LOG = window.MKD_REVIEW_LOG;" in text
+        assert "__DATA__" not in text
+        assert "__REVIEW_LOG__" not in text
+
+
+def test_render_bootstrap_does_not_nest_script_tags(tmp_path, monkeypatch):
+    """2026-08-14 실측으로 발견한 버그: DATA 부트스트랩을 자체 <script>...</script>로 감싸서
+    HTML_TEMPLATE의 이미 열려있는 <script> 안에 끼워넣었더니 script 태그가 중첩되며 브라우저가
+    첫 </script>에서 조기 종료 — "Unexpected token '<'"로 그래프 전체가 깨졌다(실 브라우저에서
+    직접 재현·확인). 부트스트랩은 <script> 태그 없이 순수 JS 구문만 담아야 한다."""
+    monkeypatch.setattr(B, "DIST", tmp_path)
+    for html in (B.render([], []).read_text(encoding="utf-8"), B.render_3d([], []).read_text(encoding="utf-8")):
+        assert "window.MKD_DATA=" in html
+        assert "<script>window.MKD_DATA=" not in html, "부트스트랩이 자체 <script> 태그를 가지면 안 됨(중첩 버그)"
+        script_bodies = html.split("<script>")[1:]
+        for body in script_bodies:
+            content = body.split("</script>", 1)[0]
+            assert "<script>" not in content, "중첩된 <script> 태그 발견"

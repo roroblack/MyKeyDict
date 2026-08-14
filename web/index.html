@@ -90,6 +90,7 @@ async function connect() {
       })
       .join("");
     resultEl.innerHTML =
+      `<p><a href="graph.html" style="font-weight:600;">→ 그래프 보기</a></p>` +
       `<p><b>그래프</b>: 노드 ${nodes.length} · 엣지 ${edges.length} · 고립 ${isolated.length} · 군집 ${componentCount}개 · 깨진 링크 ${broken.length} · 키워드 노드 ${keywordNodes.length} · 키워드 엣지 ${keywordLinks.length}</p>` +
       `<ul>${list}</ul>${nodes.length > 15 ? `<div class="hint">...외 ${nodes.length - 15}개</div>` : ""}`;
     const problems = errors
