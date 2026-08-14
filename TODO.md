@@ -3,7 +3,7 @@
 > 작업할 사항이 생기면 여기에 추가하고, 끝내면 `[x]`로 체크하며 진행한다.
 > 이건 **빠른 러닝 체크리스트**다. 상세 트래커(상태·의존성·완료기준)는
 > [docs/todo_list/implementation_todo.md](docs/todo_list/implementation_todo.md), 규칙은 [RULE.md](RULE.md).
-> Last updated: 2026-08-13
+> Last updated: 2026-08-14
 
 ---
 
@@ -128,6 +128,15 @@
   처리 경로까지 검증. GitHub 403 응답에 CORS 헤더가 없어 "Failed to fetch"로 뭉뚱그려지는 것을
   실측 발견, 힌트 메시지 추가로 수정. 다음: WEB-002(vault.py 파싱을 JS로 포팅). 상세:
   [HISTORY.md](HISTORY.md) 2026-08-13 ✅
+
+- [x] **M-Web WEB-002**: `web/vault.js` 신설 — `vault.py`/`build.py`의 frontmatter 파싱·
+  `_`-prefix 제외 규칙·정의 추출·복습 마감일 계산을 JS로 포팅(YAML은 `web/vendor/js-yaml.min.js`).
+  **검증**: 실 볼트 노트 10개(+제외돼야 할 `_index.md` 1개)를 Python으로 기준 출력 뜨고 같은 원본을
+  브라우저 JS 포트로 돌려 필드 단위 대조 — 제외 규칙·term/aliases/tags/links/created/review/year/
+  week/body 전부 일치(path만 OS 경로구분자 차이, 실버그 아님), `days_until_review` 10개 전부 일치,
+  `extract_definition` 글자 수까지 정확히 일치. JS 자동화 테스트 프레임워크는 아직 없음(정직하게
+  명시 — 이번 검증은 1회성 브라우저 대조). 다음: WEB-003(`build_graph`/`build_keyword_graph` 포팅).
+  상세: [HISTORY.md](HISTORY.md) 2026-08-14 ✅
 
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도

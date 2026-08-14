@@ -5,6 +5,35 @@
 
 ---
 
+## 2026-08-14
+
+### M-Web WEB-002: vault.py frontmatter 파싱 JS 포팅
+
+- `web/vault.js` 신설 — `scripts/vault.py`(`iter_note_paths`의 `_`-prefix 제외 규칙, 정규식
+  기반 `split_frontmatter`/`extract_definition`, `days_until_review`)와 `scripts/build.py`의
+  `parse_note()`/`collect()`를 JS로 1:1 포팅. YAML 파싱은 `npm pack js-yaml`로 받은 UMD 브라우저
+  빌드(`web/vendor/js-yaml.min.js`, MIT, D3/Three.js와 동일한 인라인 벤더 컨벤션 — `web/`이
+  자체 완결적이도록 프로젝트 루트 `vendor/`가 아니라 `web/vendor/`에 둠, 배포 시 디렉터리 구조가
+  아직 안 정해져서 서로 다른 서빙 루트를 가정하지 않으려는 선택).
+- `days_until_review`는 JS Date의 타임존 함정을 피하려고 전부 UTC 기준(`Date.UTC`)으로 계산 —
+  Python `datetime.date`가 타임존 없는 순수 달력 날짜인 것과 동일한 의미가 되도록. `Date.UTC`가
+  잘못된 날짜(예: 13월)를 자동 정규화(Python은 `ValueError`)하는 차이도 값 재검증으로 막음.
+- **검증 방법(계획서 §3.3대로) — Python 출력 vs JS 출력 실 데이터 대조**: 실 볼트 노트 10개(다양한
+  태그/링크/복습이력 조합) + `_index.md`(제외 규칙 검증용) 1개를 골라 Python `vault.py`/`build.py`로
+  기준 출력을 JSON으로 뜨고, 같은 원본 파일 내용을 브라우저에서 JS 포트로 돌려 필드 단위로 대조:
+  - `iter_note_paths` 제외 규칙: 11개 원본 중 10개만 통과(`_index.md` 정확히 제외) — Python·JS 일치.
+  - `parse_note` 10개 전부 `term`/`aliases`/`tags`/`links`/`created`/`review`/`year`/`week`/`body`
+    필드 완전 일치. `path`만 구분자 차이(Python 기준 스크립트가 Windows에서 돌아 `\`, JS는 GitHub
+    API가 항상 쓰는 `/`) — 실제 버그 아님(Python 스크립트가 리눅스에서 돌았어도 `/`였을 것).
+  - `days_until_review`: 10개 노트 전부 정확히 일치(0 mismatch), 고정된 오늘 날짜(2026-08-14)로 결정론적 비교.
+  - `extract_definition`: 10개 전부 글자 수까지 정확히 일치.
+- `web/index.html`을 WEB-002용으로 갱신 — fetch한 원본 파일을 `vault.js`로 파싱해 term/태그/링크
+  수/복습 남은 일수/정의 미리보기를 표시(WEB-001의 "파일 목록만 보여주기"에서 발전).
+- **아직 없음(솔직히 명시, A-5)**: JS 쪽 자동화 테스트 프레임워크가 아직 없음 — 이번 검증은 브라우저에서
+  직접 실행한 1회성 대조였고 회귀 방지용으로 반복 실행되진 않음. 노트 수가 늘면 pytest 같은 자동 회귀
+  체계가 필요할 것(다음 슬라이스에서 고려).
+- 다음: WEB-003(`build_graph`/`build_keyword_graph`를 JS로 포팅).
+
 ## 2026-08-13
 
 ### M-Web WEB-001: GitHub 저장소 연결(정적, 서버 없음) — 계획서 [plan_M-Web_20260813_1713.md](plans/plan_M-Web_20260813_1713.md)
