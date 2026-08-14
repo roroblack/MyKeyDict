@@ -253,6 +253,34 @@ make relink DRYRUN=1
 - **고립 노드**: 어느 군집에도 안 속한 노드(그래프에서 점선 테두리로도 구분됨) 목록. 클릭하면
   바로 그 노드로 이동한다.
 
+## MyKeyDict Web — 누구나 자기 저장소로 (M-Web)
+
+`web/`은 이 그래프 뷰어를 **다른 사람도 자기 GitHub 저장소로 쓸 수 있게** 만든 정적 웹 앱이다.
+서버가 없다 — 브라우저가 GitHub API와 직접 통신하고, 그래프 구성(파싱·엣지·연결 성분 계산)도 전부
+브라우저 안에서 일어난다. 우리 쪽 서버·DB는 어떤 데이터도 보지 않는다.
+
+**쓰는 법**:
+1. 이 저장소의 `notes/` 폴더 구조(YAML frontmatter + `## 정의`/`## 연결` 섹션)를 쓰는 자기 GitHub
+   저장소를 준비한다(이 프로젝트를 fork하거나, 같은 구조로 직접 만들어도 된다).
+2. 배포된 `index.html`을 열고 `owner/repo`를 입력한다. **공개 저장소면 그걸로 끝** — 아무 토큰 없이
+   바로 연결된다(단, GitHub 비인증 API 한도가 시간당 60회라 노트가 많으면 중간에 막힐 수 있다).
+3. 비공개 저장소거나 더 넉넉한 한도가 필요하면 GitHub에서 **fine-grained personal access token**을
+   발급한다:
+   - GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token
+   - **Repository access**를 대상 저장소 하나로만 좁힌다(전체 저장소 접근 금지)
+   - **Permissions → Contents**를 **Read-only**로만 준다(쓰기 권한 불필요)
+   - 발급된 토큰을 `index.html`의 PAT 입력창에 붙여넣는다 — 이 브라우저의 `localStorage`에만
+     저장되고 어떤 서버로도 전송되지 않는다(코드는 `web/github-client.js` 참고, 검증 가능).
+4. "그래프 보기"를 누르면 실제 그래프(`graph.html`)로 이동한다. 임베딩이 필요한 기능(relink 자동
+   연결, keywords 태그 백필)은 각자 로컬에서 `python scripts/relink.py`/`scripts/keywords.py`를
+   먼저 돌려 그 결과를 저장소에 커밋해둬야 보인다 — 웹 앱은 그 결과를 읽기만 하고, 임베딩 자체는
+   실행하지 않는다.
+
+**구조**: `web/vault.js`가 `scripts/vault.py`를, `web/build-graph.js`가 `scripts/build.py`의
+`build_graph`/`build_keyword_graph`를, `web/graph-2d.js`/`graph-3d.js`가 실제 D3/Three.js 렌더링
+코드를 그대로 포팅한 것이다 — 후자 둘은 `scripts/build.py`가 정적 `dist/graph.html`을 만들 때도
+**같은 파일**을 읽어서 쓴다(따로 유지보수 안 함).
+
 ## 임포터 (M-Import: DeonLv)
 
 외부 학습 블로그([roroblack/DeonLv](https://github.com/roroblack/DeonLv))의 글을 규칙 기반으로

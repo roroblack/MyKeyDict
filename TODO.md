@@ -158,6 +158,13 @@
   pytest 201 passed. 3D 웹페이지·실 GitHub 완전 종단검증(rate limit 회복 후)은 남음. 상세:
   [HISTORY.md](HISTORY.md) 2026-08-14 ✅
 
+- [x] **M-Web WEB-005**: `web/`을 Vercel에 정적 배포 — **https://mykeydict-web.vercel.app**
+  (서버리스 함수 0개, 빌드 단계 0개). rate limit이 회복된 뒤라 실 배포 사이트에서 진짜 GitHub
+  API로 `roroblack/MyKeyDict` 공개 저장소를 연결→"그래프 보기"→실제 그래프 렌더링까지 종단 확인
+  (노드 클릭·키워드 모드 정상, 콘솔 에러 0건). `index.html`의 남은 개발용 문구 정리 후 재배포.
+  README에 "MyKeyDict Web" 절 추가(자기 저장소 연결법, fine-grained PAT 발급 안내 포함). M-Web
+  전체 5/5 완료. 상세: [HISTORY.md](HISTORY.md) 2026-08-14 ✅
+
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
   전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"

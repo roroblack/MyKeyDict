@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-08-14 (WEB-005)
+
+### M-Web WEB-005: Vercel 배포 — https://mykeydict-web.vercel.app
+
+- **배포**: `web/` 디렉터리를 그대로 Vercel 정적 프로젝트로 배포(`vercel link` + `vercel deploy`).
+  서버리스 함수 0개, 빌드 단계 0개 — `web/`의 정적 파일 9개(HTML·JS·vendor)를 그대로 서빙. 새
+  프로젝트의 첫 배포라 자동으로 production 별칭(`mykeydict-web.vercel.app`)이 잡혔다(명시적으로
+  `--prod`를 준 게 아니라 Vercel의 기본 동작 — 빈 프로젝트의 첫 배포는 곧 production).
+- **실 배포 사이트에서 종단 검증**: 이 시점엔 어제부터 이어진 GitHub 비인증 API 한도가 회복돼 있어
+  실제로 `roroblack/MyKeyDict` 공개 저장소를 연결 — 진짜 GitHub API 호출(Vercel 엣지 IP, 로컬
+  테스트와 무관한 새 한도)로 노트 fetch(부분적으로 다시 한도에 걸림 — 두 번째 fetch에서 secondary
+  rate limit도 실측 확인, 정상적인 429 처리 확인), `index.html`→"그래프 보기"→`graph.html`까지
+  실제로 이동해 부분 데이터(노드 49개)로도 그래프가 정상 렌더링됨을 확인. 신선한 탭에서: 노드 클릭
+  시 정확한 상세 패널, 키워드 모드 토글 정상, 콘솔 에러 0건.
+- **정리**: `index.html`의 남아있던 "WEB-003 test harness" 제목/문구를 실제 사용자용으로 정리하고
+  재배포(`vercel deploy --prod`로 명시적으로 production에 재반영).
+- **README**: "MyKeyDict Web — 누구나 자기 저장소로" 절 추가 — 쓰는 법(자기 저장소 준비 → 연결 →
+  필요시 fine-grained PAT 발급 안내, Contents: Read-only로 범위 좁히기 포함) + 구조 설명(`web/`의
+  각 JS가 어느 Python 모듈의 포트인지, `graph-2d.js`/`graph-3d.js`는 정적 빌드와 완전히 같은 파일을
+  공유한다는 점).
+- `web/.gitignore`(Vercel CLI가 `vercel link` 시 자동 생성 — `.vercel`·`.env*` 제외)도 커밋.
+- pytest 201 passed(변경 없음, 배포 자체는 Python 테스트 대상 아님).
+- **한계**: 지금은 preview/production 구분 없이 매 배포가 그냥 production 별칭을 갱신하는 흐름 —
+  브랜치 기반 자동배포(GitHub 연동)는 아직 설정 안 함. 3D용 웹페이지도 아직 없음(WEB-004에서
+  2D만 완성).
+
 ## 2026-08-14 (WEB-004)
 
 ### M-Web WEB-004: build.py의 D3/Three.js 렌더링 코드를 web/과 공유
