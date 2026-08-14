@@ -138,6 +138,15 @@
   명시 — 이번 검증은 1회성 브라우저 대조). 다음: WEB-003(`build_graph`/`build_keyword_graph` 포팅).
   상세: [HISTORY.md](HISTORY.md) 2026-08-14 ✅
 
+- [x] **M-Web WEB-003**: `web/build-graph.js` 신설 — `build.py`의 `build_graph`(엣지·backlinks·
+  degree·고립 노드·union-find 연결 성분)와 `build_keyword_graph`(관리태그 제외, bipartite 키워드
+  그래프)를 JS로 포팅. **검증 범위 확대**: WEB-002는 10개 샘플이었지만 그래프 구성은 노트 간 관계가
+  핵심이라 실 볼트 **전체 73개 노트**로 Python vs JS 대조 — 노드/엣지/고립/키워드그래프 개수 일치,
+  엣지 263개 전부·노드 13개 필드 전부 완전 일치, **연결 성분 9개 그룹핑까지 정확히 일치**(id 자체는
+  임의값이라 그룹 단위로 비교). `web/index.html`에 그래프 통계 표시 추가, 로컬 실데이터 스텁으로
+  fetch→parse→build 전체 흐름 종단 검증. 다음: WEB-004(기존 D3/Three.js 렌더링 코드 연결). 상세:
+  [HISTORY.md](HISTORY.md) 2026-08-14 ✅
+
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
   전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"

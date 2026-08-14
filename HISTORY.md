@@ -5,6 +5,33 @@
 
 ---
 
+## 2026-08-14 (WEB-003)
+
+### M-Web WEB-003: build_graph/build_keyword_graph JS 포팅
+
+- `web/build-graph.js` 신설 — `scripts/build.py`의 `build_graph()`(term/alias 키 매핑, 엣지
+  중복제거, 방향성 backlinks, degree, 고립 노드, union-find 연결 성분 `component`)와
+  `build_keyword_graph()`(`keywords.py`의 `MANAGEMENT_TAGS` 제외, 태그≥2개 노트만 키워드 노드,
+  bipartite 엣지)를 JS로 1:1 포팅.
+- **검증(계획서 §3.3): 실 볼트 전체(73개 노트)로 Python vs JS 완전 대조** — WEB-002 때는 10개
+  샘플이었지만, 그래프 구성은 노트 간 관계(엣지·backlinks·연결 성분)가 핵심이라 일부 샘플로는
+  의미 있는 검증이 안 돼 실 볼트 전체로 확장. Python `build.py`로 기준 출력(노드/엣지/고립/연결
+  성분/키워드그래프)을 JSON으로 뜨고, 같은 원본 파일 73개를 브라우저 JS 포트(`collect`→`buildGraph`
+  →`buildKeywordGraph`)로 전부 돌려 대조:
+  - 개수 일치: 노드 73·엣지 263·고립 5·키워드 노드 12·키워드 엣지 68·깨진 링크 0(양쪽 동일).
+  - 고립 노드 집합·엣지 집합(263개 전부)·노드 13개 필드(id/tags/tag/week/year/created/reps/ease/
+    lapses/due/degree/backlinks/body) 전부 완전 일치.
+  - **연결 성분(9개) 그룹핑까지 정확히 일치** — component id 자체는 두 구현에서 부여 순서가 달라
+    임의값이라 직접 비교 대신 "어떤 노드끼리 같은 그룹인가"로 비교(정렬된 그룹 목록 대조), union-find
+    로직이 실제로 동일한 위상을 만들어내는지 확인.
+  - 키워드 그래프(노드 12개 필드·엣지 68개)도 완전 일치.
+- `web/index.html`을 WEB-003용으로 갱신 — 파싱된 노트를 그래프로 구성해 통계(노드/엣지/고립/군집
+  수/깨진 링크/키워드 노드·엣지)와 노드별 연결 수·군집 번호를 표시. 실제 GitHub 재호출 없이(전날
+  rate limit 테스트로 이미 검증됨) `fetchAllNotes`를 로컬 실 데이터로 스텁 교체해 전체 UI 흐름
+  (fetch→parse→build→렌더)을 종단 검증, 콘솔 에러 0건.
+- 다음: WEB-004(기존 `HTML_TEMPLATE`/`HTML_3D`의 D3/Three.js 렌더링 코드를 이 fetch 기반 `DATA`에
+  연결).
+
 ## 2026-08-14
 
 ### M-Web WEB-002: vault.py frontmatter 파싱 JS 포팅
