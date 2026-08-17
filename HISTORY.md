@@ -5,6 +5,44 @@
 
 ---
 
+## 2026-08-17 (WEB-006)
+
+### M-Web WEB-006: 3D 그래프 웹페이지(`web/graph-3d.html`) 추가
+
+- **위임**: Codex CLI에 위임(2D 때와 동일한 패턴 — `HTML_3D`에서 마크업 셸만 바이트 단위로 정밀 슬라이스
+  추출, 벤더 스크립트 로드 순서(three → `THREE_TIMER_POLYFILL` → three-spritetext → 3d-force-graph)
+  준수, 부트스트랩을 `<script>` 태그로 중첩시키지 않기 등 WEB-004에서 겪은 버그를 미리 브리핑).
+  `scripts/build.py`·`web/graph-3d.js`는 건드리지 않음(둘 다 정적 빌드와 공유되는 파일이라 위임
+  범위에서 명시적으로 제외), git commit도 위임하지 않고 직접 검토 후 커밋.
+- **Codex 산출물 독립 검증**(자체 보고를 그대로 믿지 않고 매번 하던 방식대로 직접 재확인):
+  pytest 200 passed(무관한 기존 실패 1건 — 아래 별도 기록), 신규/변경 파일 전부 NUL 바이트·UTF-8
+  스윕 클린, `scripts/build.py`·`web/graph-3d.js`가 실제로 안 바뀌었음을 `git status`/`git diff`로
+  재확인.
+- **실 버그 발견·수정**: Codex가 추출한 `web/graph-3d.html` 셸에 `__GEN__` 플레이스홀더가 그대로
+  남아있었다(2D 때는 WEB-004에서 `__GEN__`을 `저장소 <span id="repoLabel"></span> · 노드 크기 =
+  연결 수`로 치환했는데, 3D 셸 추출 시 이 치환이 누락됨). 그런데 3D용 부트스트랩 스크립트는 2D와
+  동일하게 `document.getElementById("repoLabel").textContent = repoStr;`을 실행하므로, `#repoLabel`
+  요소가 없어 매번 `TypeError`가 던져지고 catch에 걸려 **그래프가 항상 로드 실패 화면만 뜨는** 상태였다.
+  Codex의 정적 검사(grep 기반)로는 이 버그를 못 잡았다 — DOM에 특정 id 요소가 있는지는 텍스트
+  패턴 매칭으로 안 보이고, Codex 본인도 "터미널 환경이라 실제 렌더링은 미검증"이라고 정직하게
+  보고했었다. `web/graph.html`과 동일한 문구로 치환해 수정.
+- **실 브라우저 검증**(이번엔 내가 직접, 신선한 탭): (1) 벤더 로드 순서만 따로 격리 검증하려고
+  임시 테스트 하네스(`web/_test_3d_harness.html`, 검증 후 삭제·미커밋)를 만들어 가짜 `MKD_DATA` 3개
+  노드로 `graph-3d.js`를 로드 — `THREE.Timer`·`ForceGraph3D`·`SpriteText` 전부 정상 로드,
+  `#graph` 안에 캔버스 생성 확인, 콘솔 에러 0건("Ak.Timer is not a constructor" 재발 없음). (2)
+  `roroblack/MyKeyDict` 실 저장소로 `graph-3d.html` 종단 테스트 — 노드 48개·엣지 76개 정상 fetch·
+  파싱·렌더링, `repoLabel`에 저장소명 정상 표시(버그 수정 확인), 비인증 GitHub API 한도로 인한
+  개별 파일 403은 기존에 이미 처리되는 정상 동작(errors 배열로 집계, 부분 데이터로도 렌더링 지속 —
+  WEB-005에서도 동일 패턴 관찰됨). (3) `index.html`의 "연결" 버튼 클릭 → 결과 HTML에 `graph-3d.html`
+  링크 포함 확인.
+- **무관한 기존 테스트 실패 발견**(이번 작업과 무관, 별도 이슈로 남김): `tests/test_harvest.py::
+  test_main_apply_real_run_moves_files_and_regenerates_inbox_md`가 `notes/2026/W33/alpha.md`
+  존재를 assert하는데, 오늘 날짜(2026-08-17)는 ISO 33주차가 아니라 34주차라 실패. 주차 번호가
+  하드코딩된 시한폭탄형 테스트 — 이번 3D 작업과 무관하므로 수정하지 않고 기록만 남김.
+- **변경 파일**: `web/graph-3d.html`(신규), `web/index.html`(3D 링크 한 줄 추가),
+  `web/vendor/{three.min.js,three-spritetext.min.js,3d-force-graph.min.js}`(신규, 프로젝트 루트
+  `vendor/`와 SHA-256 동일 확인).
+
 ## 2026-08-14 (WEB-005)
 
 ### M-Web WEB-005: Vercel 배포 — https://mykeydict-web.vercel.app

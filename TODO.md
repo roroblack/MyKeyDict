@@ -165,6 +165,17 @@
   README에 "MyKeyDict Web" 절 추가(자기 저장소 연결법, fine-grained PAT 발급 안내 포함). M-Web
   전체 5/5 완료. 상세: [HISTORY.md](HISTORY.md) 2026-08-14 ✅
 
+- [x] **M-Web WEB-006(애드혹, 계획서 범위 밖)**: `web/graph-3d.html` 신설(Codex CLI 위임, 2D와
+  동일 패턴). **직접 검증 중 발견·수정한 실버그**: 추출된 셸에 `__GEN__`이 안 치환돼 `#repoLabel`
+  요소가 없었는데 부트스트랩이 그 요소를 참조해 매번 `TypeError`로 그래프가 항상 로드 실패 —
+  Codex의 정적 grep 검사로는 못 잡히는 종류(실 렌더링 필요), 2D와 동일 문구로 치환해 수정. 실
+  브라우저에서 벤더 로드 순서(격리 하네스)와 `roroblack/MyKeyDict` 실 저장소 종단(노드48·엣지76)
+  둘 다 검증, `index.html`의 3D 링크도 동작 확인. pytest 200 passed(무관한 기존 실패 1건 — 아래
+  별도 기록). Vercel 재배포는 아직. 상세: [HISTORY.md](HISTORY.md) 2026-08-17 ✅
+- [ ] **[무관, 별도 기록]** `tests/test_harvest.py::test_main_apply_real_run_moves_files_and_regenerates_inbox_md`가
+  `notes/2026/W33/...` 경로를 하드코딩해 assert — 오늘(2026-08-17)이 ISO 34주차가 되며 실패하는
+  시한폭탄형 테스트. WEB-006 검증 중 발견, 이번 작업과 무관해 미수정.
+
 - [ ] **[결정 대기]** M-Harvest는 5/6까지 완료(HARV-006만 남음 — 아래 항목, 스캔범위 재확인 필요).
   "진행 원장 & 다음 아이디어" 아티팩트의 제안 항목(히트맵·relink·우선순위 큐·쿼리검색·journal)도
   전부 구현·검증 완료. 남은 후보: 읽은 글 하이라이트 하베스팅(실 데이터 없어 검증 애매)·"실험적"
